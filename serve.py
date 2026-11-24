@@ -29,6 +29,7 @@ for Claude, GLM, GPT-6 and DeepSeek-V4, `high` for other models).
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 import json
 import os
 import posixpath
@@ -40,6 +41,7 @@ from typing import Any
 import openai
 import taskbridge
 from agent.classifier import classify_task
+from agent.engineering.beam_workflow import analyze_beam_with_quality_control
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -235,6 +237,36 @@ TOOLS = [
         old_text={"type": "string"},
         new_text={"type": "string"},
         replace_all={"type": "boolean"},
+    ),
+    tool(
+        "analyze_simply_supported_beam",
+        "Analyze a simply supported beam under a full-span uniformly "
+        "distributed load (UDL). Inputs must use SI units: span in metres, "
+        "UDL in N/m, elastic modulus in Pa, and second moment of area in m^4. "
+        "Returns calculated results and independent verification checks.",
+        [
+            "span_m",
+            "udl_n_per_m",
+            "elastic_modulus_pa",
+            "second_moment_area_m4",
+        ],
+        span_m={"type": "number", "description": "Beam span in metres."},
+        udl_n_per_m={
+            "type": "number",
+            "description": "Uniformly distributed load in N/m.",
+        },
+        elastic_modulus_pa={
+            "type": "number",
+            "description": "Elastic modulus in Pa.",
+        },
+        second_moment_area_m4={
+            "type": "number",
+            "description": "Second moment of area in m^4.",
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; defaults to 1e-8.",
+        },
     ),
 ]
 MCP_TOOLS = [
@@ -1548,6 +1580,7 @@ class Agent:
           "read_file": self.read_file,
           "write_file": self.write_file,
           "edit_file": self.edit_file,
+          "analyze_simply_supported_beam": self.analyze_simply_supported_beam,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -1564,6 +1597,29 @@ class Agent:
         RuntimeError,
     ) as exc:
       return f"error: {type(exc).__name__}: {exc}"
+
+  async def analyze_simply_supported_beam(self, **args: Any) -> str:
+    """Run beam analysis and return its complete quality-control report.
+
+    Args:
+      **args: Beam parameters in SI units and optional verification tolerance.
+
+    Returns:
+      JSON containing validation, calculation, and verification results.
+    """
+    parameters = dict(args)
+    tolerance = parameters.pop("tolerance", 1e-8)
+
+    report = analyze_beam_with_quality_control(
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+
+    return json.dumps(
+        asdict(report),
+        indent=2,
+        allow_nan=False,
+    )
 
   def path(self, path: str) -> str:
     """Resolves `path` relative to `self.session.workdir` if not absolute.
