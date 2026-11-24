@@ -1,0 +1,162 @@
+"""Integration tests for PLE-AgentX engineering tools."""
+
+import json
+import unittest
+
+import serve
+
+
+class FakeSession:
+    workdir = "/tmp"
+
+    async def log(self, message):
+        pass
+
+
+class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
+
+    async def asyncSetUp(self):
+        self.agent = serve.Agent.__new__(serve.Agent)
+        self.agent.session = FakeSession()
+        self.agent.mcp = {}
+
+    async def call_tool(self, name, arguments):
+        result = await self.agent.run_tool(name, arguments)
+        return result
+
+    async def test_length_unit_conversion(self):
+        result = await self.call_tool(
+            "convert_engineering_units",
+            {"value": 2, "from_unit": "m", "to_unit": "mm"},
+        )
+        data = json.loads(result)
+        self.assertEqual(data["converted_value"], 2000)
+
+    async def test_temperature_conversion(self):
+        result = await self.call_tool(
+            "convert_engineering_units",
+            {"value": 0, "from_unit": "C", "to_unit": "K"},
+        )
+        data = json.loads(result)
+        self.assertAlmostEqual(data["converted_value"], 273.15)
+
+    async def test_incompatible_units_rejected(self):
+        result = await self.call_tool(
+            "convert_engineering_units",
+            {"value": 5, "from_unit": "m", "to_unit": "kg"},
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_boolean_conversion_rejected(self):
+        result = await self.call_tool(
+            "convert_engineering_units",
+            {"value": True, "from_unit": "m", "to_unit": "mm"},
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_valid_parameters_accepted(self):
+        result = await self.call_tool(
+            "validate_engineering_parameters",
+            {
+                "parameters": {"span_m": 6.0},
+                "specifications": [
+                    {"name": "span_m", "numeric": True, "minimum": 0.01},
+                ],
+            },
+        )
+        data = json.loads(result)
+        self.assertTrue(data["valid"])
+        self.assertEqual(data["issues"], [])
+
+    async def test_missing_parameter_detected(self):
+        result = await self.call_tool(
+            "validate_engineering_parameters",
+            {
+                "parameters": {},
+                "specifications": [
+                    {"name": "span_m", "numeric": True},
+                ],
+            },
+        )
+        data = json.loads(result)
+        self.assertFalse(data["valid"])
+        self.assertIn("missing", [issue["code"] for issue in data["issues"]])
+
+    async def test_unknown_parameter_rejected(self):
+        result = await self.call_tool(
+            "validate_engineering_parameters",
+            {
+                "parameters": {"span_m": 6.0, "unexpected": 99},
+                "specifications": [
+                    {"name": "span_m", "numeric": True},
+                ],
+                "reject_unknown": True,
+            },
+        )
+        data = json.loads(result)
+        self.assertFalse(data["valid"])
+        self.assertIn(
+            "unknown_parameter",
+            [issue["code"] for issue in data["issues"]],
+        )
+
+    async def test_specification_name_whitespace_rejected(self):
+        result = await self.call_tool(
+            "validate_engineering_parameters",
+            {
+                "parameters": {"span_m": 6.0},
+                "specifications": [
+                    {"name": " span_m ", "numeric": True},
+                ],
+            },
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_invalid_specification_rejected(self):
+        result = await self.call_tool(
+            "validate_engineering_parameters",
+            {
+                "parameters": {"span_m": 6.0},
+                "specifications": [
+                    {
+                        "name": "span_m",
+                        "numeric": True,
+                        "minimum": 10,
+                        "maximum": 1,
+                    },
+                ],
+            },
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_beam_analysis_passes_quality_control(self):
+        result = await self.call_tool(
+            "analyze_simply_supported_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "second_moment_area_m4": 8e-6,
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+
+    async def test_engineering_tools_registered_once(self):
+        names = [
+            item["function"]["name"]
+            for item in serve.TOOLS
+        ]
+
+        for name in (
+            "convert_engineering_units",
+            "validate_engineering_parameters",
+            "analyze_simply_supported_beam",
+        ):
+            with self.subTest(tool=name):
+                self.assertEqual(names.count(name), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

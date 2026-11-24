@@ -37,6 +37,12 @@ import re
 import sys
 import types
 from typing import Any
+from agent.engineering.units import convert
+from agent.engineering.validation import (
+    ParameterSpec,
+    is_finite_number,
+    validate_parameters,
+)
 
 import openai
 import taskbridge
@@ -237,6 +243,52 @@ TOOLS = [
         old_text={"type": "string"},
         new_text={"type": "string"},
         replace_all={"type": "boolean"},
+    ),
+    tool(
+        "convert_engineering_units",
+        "Convert a numeric engineering value between compatible supported "
+        "units. Returns the converted value and source and target units. "
+        "Temperature conversion uses absolute temperatures.",
+        ["value", "from_unit", "to_unit"],
+        value={"type": "number"},
+        from_unit={"type": "string"},
+        to_unit={"type": "string"},
+    ),
+    tool(
+        "validate_engineering_parameters",
+        "Validate engineering parameters against caller-supplied "
+        "specifications. Each specification requires a name and may define "
+        "required, numeric, minimum, maximum, allowed_values, and unit. "
+        "Returns validation status and individual issues.",
+        ["parameters", "specifications"],
+        parameters={
+            "type": "object",
+            "description": "Engineering parameter names and supplied values.",
+        },
+        specifications={
+            "type": "array",
+            "description": "Validation rules for the supplied parameters.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "required": {"type": "boolean"},
+                    "numeric": {"type": "boolean"},
+                    "minimum": {"type": "number"},
+                    "maximum": {"type": "number"},
+                    "allowed_values": {
+                        "type": "array",
+                        "items": {},
+                    },
+                    "unit": {"type": "string"},
+                },
+                "required": ["name"],
+            },
+        },
+        reject_unknown={
+            "type": "boolean",
+            "description": "Reject parameters not defined in specifications.",
+        },
     ),
     tool(
         "analyze_simply_supported_beam",
@@ -1580,6 +1632,8 @@ class Agent:
           "read_file": self.read_file,
           "write_file": self.write_file,
           "edit_file": self.edit_file,
+          "convert_engineering_units": self.convert_engineering_units,
+          "validate_engineering_parameters": self.validate_engineering_parameters,
           "analyze_simply_supported_beam": self.analyze_simply_supported_beam,
       }.get(name)
       return (
@@ -1594,9 +1648,154 @@ class Agent:
         KeyError,
         TypeError,
         ValueError,
+        OverflowError,
         RuntimeError,
     ) as exc:
       return f"error: {type(exc).__name__}: {exc}"
+
+  async def convert_engineering_units(
+      self,
+      value: float,
+      from_unit: str,
+      to_unit: str,
+  ) -> str:
+    """Convert a value between compatible engineering units.
+
+    Args:
+      value: Numeric value to convert.
+      from_unit: Supported source unit.
+      to_unit: Supported target unit.
+
+    Returns:
+      JSON containing the converted value and unit labels.
+    """
+    converted_value = convert(value, from_unit, to_unit)
+
+    return json.dumps(
+        {
+            "valid": True,
+            "original_value": value,
+            "converted_value": converted_value,
+            "from_unit": from_unit,
+            "to_unit": to_unit,
+        },
+        indent=2,
+        allow_nan=False,
+    )
+
+  async def validate_engineering_parameters(
+      self,
+      parameters: dict[str, Any],
+      specifications: list[dict[str, Any]],
+      reject_unknown: bool = False,
+  ) -> str:
+    """Validate engineering parameters using caller-supplied specifications.
+
+    Args:
+      parameters: Parameter names and supplied values.
+      specifications: JSON-compatible validation specifications.
+      reject_unknown: Whether to reject unspecified parameter names.
+
+    Returns:
+      JSON containing validation status and individual issues.
+    """
+    if not isinstance(parameters, dict):
+      raise TypeError("parameters must be a dictionary")
+
+    if not isinstance(specifications, list):
+      raise TypeError("specifications must be a list")
+
+    if not isinstance(reject_unknown, bool):
+      raise TypeError("reject_unknown must be a boolean")
+
+    allowed_fields = {
+        "name",
+        "required",
+        "numeric",
+        "minimum",
+        "maximum",
+        "allowed_values",
+        "unit",
+    }
+
+    parsed_specs = []
+
+    for index, item in enumerate(specifications):
+      if not isinstance(item, dict):
+        raise TypeError(
+            f"Specification at index {index} must be an object"
+        )
+
+      unknown_fields = set(item) - allowed_fields
+      if unknown_fields:
+        raise ValueError(
+            f"Unknown fields in specification {index}: "
+            f"{sorted(unknown_fields)}"
+        )
+
+      name = item.get("name")
+      if (
+          not isinstance(name, str)
+          or not name.strip()
+          or name != name.strip()
+      ):
+        raise ValueError(
+            f"Specification at index {index} requires a non-empty name "
+            "without leading or trailing whitespace"
+        )
+
+      for field in ("required", "numeric"):
+        if field in item and not isinstance(item[field], bool):
+          raise TypeError(
+              f"Specification field '{field}' must be a boolean"
+          )
+
+      for field in ("minimum", "maximum"):
+        if field in item and item[field] is not None:
+          value = item[field]
+          if (
+              isinstance(value, bool)
+              or not isinstance(value, (int, float))
+          ):
+            raise TypeError(
+                f"Specification field '{field}' must be numeric"
+            )
+          if not is_finite_number(value):
+            raise ValueError(
+                f"Specification field '{field}' must be finite"
+            )
+
+      allowed_values = item.get("allowed_values", [])
+      if not isinstance(allowed_values, list):
+        raise TypeError("allowed_values must be an array")
+
+      unit = item.get("unit")
+      if unit is not None and not isinstance(unit, str):
+        raise TypeError("Specification field 'unit' must be a string")
+
+      parsed_specs.append(
+          ParameterSpec(
+              name=name,
+              required=item.get("required", True),
+              numeric=item.get("numeric", False),
+              minimum=item.get("minimum"),
+              maximum=item.get("maximum"),
+              allowed_values=tuple(allowed_values),
+              unit=unit,
+          )
+      )
+
+    report = validate_parameters(
+        parameters=parameters,
+        specifications=tuple(parsed_specs),
+        reject_unknown=reject_unknown,
+    )
+
+    return json.dumps(
+        asdict(report),
+        indent=2,
+        allow_nan=False,
+    )
 
   async def analyze_simply_supported_beam(self, **args: Any) -> str:
     """Run beam analysis and return its complete quality-control report.
