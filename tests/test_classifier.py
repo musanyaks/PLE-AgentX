@@ -7,6 +7,20 @@ from agent.classifier import classify_task
 
 class ClassifierTests(unittest.TestCase):
 
+    def test_thermal_resistance_is_thermodynamics_only(self):
+        result = classify_task(
+            "Calculate thermal resistance in a series network."
+        )
+        self.assertEqual(result.primary_domain, "thermodynamics")
+        self.assertEqual(result.domains, ("thermodynamics",))
+
+    def test_bernoulli_pipe_flow_is_fluid_only(self):
+        result = classify_task(
+            "Calculate Bernoulli pressure and fluid flow in a pipe."
+        )
+        self.assertEqual(result.primary_domain, "fluid")
+        self.assertEqual(result.domains, ("fluid",))
+
     def test_structural_task(self):
         result = classify_task(
             "Calculate wind diaphragm shear and seismic loads."
@@ -76,6 +90,34 @@ class ClassifierTests(unittest.TestCase):
         result = classify_task("Prepare a general project summary.")
         self.assertEqual(result.primary_domain, "unknown")
 
+    def test_thermodynamics_task(self):
+        result = classify_task(
+            "Calculate sensible heat and latent heat during phase change."
+        )
+        self.assertIn("thermodynamics", result.domains)
+        self.assertEqual(result.primary_domain, "thermodynamics")
+
+    def test_heat_transfer_task(self):
+        result = classify_task(
+            "Calculate conduction through a wall and convection "
+            "from its surface."
+        )
+        self.assertIn("thermodynamics", result.domains)
+
+    def test_first_law_energy_balance_task(self):
+        result = classify_task(
+            "Apply the first law of thermodynamics to an energy balance."
+        )
+        self.assertIn("thermodynamics", result.domains)
+
+    def test_thermodynamics_and_mechanical_task(self):
+        result = classify_task(
+            "Evaluate HVAC cooling and calculate heat transfer "
+            "through thermal resistance."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertIn("thermodynamics", result.domains)
+        self.assertIn("mechanical", result.domains)
 
 if __name__ == "__main__":
     unittest.main()

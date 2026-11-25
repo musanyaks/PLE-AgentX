@@ -37,7 +37,7 @@ DOMAIN_KEYWORDS = {
     "mechanical": {
         "mechanical", "hvac", "cooling", "chiller",
         "heat rejection", "heat exchanger", "ventilation",
-        "piping", "pump", "fluid flow", "thermal",
+        "piping", "pump",
         "refrigeration", "ductwork", "mep routing",
         "pressure drop", "combustion",
     },
@@ -50,6 +50,15 @@ DOMAIN_KEYWORDS = {
         "head loss", "pressure head",
         "volumetric flow", "mass flow",
         "specific gravity", "specific weight",
+    },
+    "thermodynamics": {
+        "thermodynamics", "thermodynamic",
+        "sensible heat", "latent heat",
+        "conduction", "convection",
+        "thermal resistance", "first law",
+        "energy balance", "heat transfer",
+        "specific heat", "heat capacity",
+        "enthalpy", "phase change",
     },
 }
 

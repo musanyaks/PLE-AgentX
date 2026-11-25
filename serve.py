@@ -53,6 +53,7 @@ from agent.engineering.civil_workflow import calculate_civil_quantity
 from agent.engineering.electrical_workflow import calculate_electrical_quantity
 from agent.engineering.mechanical_workflow import calculate_mechanical_quantity
 from agent.engineering.fluid_workflow import calculate_fluid_quantity
+from agent.engineering.thermodynamics_workflow import calculate_thermodynamics_quantity
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -501,6 +502,56 @@ TOOLS = [
             "type": "object",
             "description": "Method-specific fluid inputs in SI units.",
             "additionalProperties": {"type": "number"},
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; maximum 0.01.",
+        },
+    ),
+    tool(
+        "calculate_thermodynamics_quantity",
+        "Calculate and independently verify a thermodynamics or heat-transfer "
+        "quantity. Methods: sensible_heat, latent_heat, conduction, "
+        "convection, thermal_resistance, first_law_energy_balance. Use SI "
+        "units: mass kg, specific heat J/(kg K), temperatures K, latent heat "
+        "J/kg, conductivity W/(m K), area m^2, thickness m, convection "
+        "coefficient W/(m^2 K), thermal resistance K/W, heat and work J. "
+        "For latent_heat, direction must be absorbed or released. For "
+        "thermal_resistance, resistances_k_w is a non-empty list of positive "
+        "resistances in series. Heat added and work done by the system use "
+        "the first-law convention ΔU = Q - W. These are idealized "
+        "engineering calculations, not equipment sizing, transient "
+        "simulation, or code-compliance checks.",
+        ["method", "parameters"],
+        method={
+            "type": "string",
+            "enum": [
+                "sensible_heat",
+                "latent_heat",
+                "conduction",
+                "convection",
+                "thermal_resistance",
+                "first_law_energy_balance",
+            ],
+        },
+        parameters={
+            "type": "object",
+            "description": (
+                "Method-specific SI inputs. Values may be numbers, the "
+                "latent_heat direction string, or a numeric list for "
+                "thermal_resistance.resistances_k_w. The workflow performs "
+                "strict method-specific validation."
+            ),
+            "additionalProperties": {
+                "anyOf": [
+                    {"type": "number"},
+                    {"type": "string"},
+                    {
+                        "type": "array",
+                        "items": {"type": "number"},
+                    },
+                ]
+            },
         },
         tolerance={
             "type": "number",
@@ -1828,6 +1879,7 @@ class Agent:
           "calculate_electrical_quantity": self.calculate_electrical_quantity,
           "calculate_mechanical_quantity": self.calculate_mechanical_quantity,
           "calculate_fluid_quantity": self.calculate_fluid_quantity,
+          "calculate_thermodynamics_quantity": self.calculate_thermodynamics_quantity,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -2104,6 +2156,26 @@ class Agent:
       )
 
     report = calculate_fluid_quantity(
+        method=method,
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def calculate_thermodynamics_quantity(
+      self, **args: Any
+  ) -> str:
+    """Calculate and independently verify a thermodynamics quantity."""
+    method = args.pop("method", None)
+    parameters = args.pop("parameters", None)
+    tolerance = args.pop("tolerance", 1e-8)
+
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_thermodynamics_quantity(
         method=method,
         parameters=parameters,
         tolerance=tolerance,

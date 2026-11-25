@@ -679,6 +679,172 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual(names.count("calculate_fluid_quantity"), 1)
 
+    async def test_thermodynamics_all_six_methods_pass_verification(self):
+        cases = [
+            (
+                "sensible_heat",
+                {
+                    "mass_kg": 2.0,
+                    "specific_heat_capacity_j_kg_k": 4184.0,
+                    "initial_temperature_k": 300.0,
+                    "final_temperature_k": 350.0,
+                },
+            ),
+            (
+                "latent_heat",
+                {
+                    "mass_kg": 2.0,
+                    "latent_heat_j_kg": 2256000.0,
+                    "direction": "absorbed",
+                },
+            ),
+            (
+                "conduction",
+                {
+                    "hot_temperature_k": 400.0,
+                    "cold_temperature_k": 300.0,
+                    "conductivity_w_m_k": 10.0,
+                    "area_m2": 2.0,
+                    "thickness_m": 0.1,
+                },
+            ),
+            (
+                "convection",
+                {
+                    "surface_temperature_k": 350.0,
+                    "fluid_temperature_k": 300.0,
+                    "convection_coefficient_w_m2_k": 10.0,
+                    "area_m2": 2.0,
+                },
+            ),
+            (
+                "thermal_resistance",
+                {
+                    "hot_temperature_k": 400.0,
+                    "cold_temperature_k": 300.0,
+                    "resistances_k_w": [0.2, 0.3],
+                },
+            ),
+            (
+                "first_law_energy_balance",
+                {
+                    "heat_added_j": 500.0,
+                    "work_done_by_system_j": 200.0,
+                },
+            ),
+        ]
+
+        for method, parameters in cases:
+            with self.subTest(method=method):
+                result = await self.call_tool(
+                    "calculate_thermodynamics_quantity",
+                    {"method": method, "parameters": parameters},
+                )
+                data = json.loads(result)
+
+                self.assertEqual(data["status"], "PASS")
+                self.assertTrue(data["verification"]["passed"])
+                self.assertTrue(
+                    all(
+                        check["passed"]
+                        for check in data["verification"]["checks"]
+                    )
+                )
+
+    async def test_thermodynamics_rejects_invalid_latent_heat_direction(self):
+        result = await self.call_tool(
+            "calculate_thermodynamics_quantity",
+            {
+                "method": "latent_heat",
+                "parameters": {
+                    "mass_kg": 2.0,
+                    "latent_heat_j_kg": 2256000.0,
+                    "direction": "sideways",
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_thermodynamics_rejects_invalid_resistance_list(self):
+        result = await self.call_tool(
+            "calculate_thermodynamics_quantity",
+            {
+                "method": "thermal_resistance",
+                "parameters": {
+                    "hot_temperature_k": 400.0,
+                    "cold_temperature_k": 300.0,
+                    "resistances_k_w": [0.2, 0.0],
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_thermodynamics_unknown_method_is_rejected(self):
+        result = await self.call_tool(
+            "calculate_thermodynamics_quantity",
+            {"method": "unknown_method", "parameters": {}},
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+
+    async def test_thermodynamics_rejects_unexpected_top_level_arguments(self):
+        result = await self.call_tool(
+            "calculate_thermodynamics_quantity",
+            {
+                "method": "first_law_energy_balance",
+                "parameters": {
+                    "heat_added_j": 500.0,
+                    "work_done_by_system_j": 200.0,
+                },
+                "unexpected": 1,
+            },
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_thermodynamics_tool_schema_declares_six_methods(self):
+        matches = [
+            item["function"]
+            for item in serve.TOOLS
+            if item["function"]["name"]
+            == "calculate_thermodynamics_quantity"
+        ]
+        self.assertEqual(len(matches), 1)
+
+        schema = matches[0]["parameters"]
+        self.assertEqual(schema["required"], ["method", "parameters"])
+        self.assertEqual(
+            schema["properties"]["method"]["enum"],
+            [
+                "sensible_heat",
+                "latent_heat",
+                "conduction",
+                "convection",
+                "thermal_resistance",
+                "first_law_energy_balance",
+            ],
+        )
+
+        value_schema = schema["properties"]["parameters"][
+            "additionalProperties"
+        ]["anyOf"]
+        self.assertEqual(
+            [item["type"] for item in value_schema],
+            ["number", "string", "array"],
+        )
+
+    async def test_thermodynamics_tool_registered_once(self):
+        names = [
+            item["function"]["name"]
+            for item in serve.TOOLS
+        ]
+        self.assertEqual(
+            names.count("calculate_thermodynamics_quantity"),
+            1,
+        )
 
 if __name__ == "__main__":
     unittest.main()
