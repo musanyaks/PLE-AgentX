@@ -1,0 +1,336 @@
+"""Validated fluid mechanics calculations with independent verification."""
+
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from agent.engineering.fluid_mechanics import (
+    FluidResult,
+    STANDARD_GRAVITY_M_S2,
+    REFERENCE_WATER_DENSITY_KG_M3,
+    calculate_bernoulli,
+    calculate_continuity,
+    calculate_fluid_properties,
+    calculate_hydrostatic_pressure,
+)
+from agent.engineering.validation import (
+    MAX_VERIFICATION_TOLERANCE,
+    ParameterSpec,
+    ValidationIssue,
+    ValidationReport,
+    is_finite_number,
+    validate_parameters,
+)
+from agent.verification.fluid_checks import (
+    FluidVerificationReport,
+    verify_fluid_result,
+)
+
+
+@dataclass(frozen=True)
+class FluidQualityReport:
+    """Auditable fluid mechanics calculation and verification outcome."""
+
+    status: str
+    method: str
+    validation: ValidationReport
+    result: FluidResult | None = None
+    verification: FluidVerificationReport | None = None
+    error: str | None = None
+
+    @property
+    def passed(self) -> bool:
+        return self.status == "PASS"
+
+
+FLUID_SPECIFICATIONS = {
+    "fluid_properties": (
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "reference_density_kg_m3",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "hydrostatic_pressure": (
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec("depth_m", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "surface_gauge_pressure_pa",
+            numeric=True,
+            required=False,
+        ),
+    ),
+    "continuity": (
+        ParameterSpec("area_m2", numeric=True, minimum=0.0),
+        ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+    ),
+    "bernoulli": (
+        ParameterSpec("pressure1_pa", numeric=True),
+        ParameterSpec("velocity1_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("elevation1_m", numeric=True),
+        ParameterSpec("velocity2_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("elevation2_m", numeric=True),
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "pump_head_m",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "turbine_head_m",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "head_loss_m",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+}
+
+
+FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
+    "fluid_properties": calculate_fluid_properties,
+    "hydrostatic_pressure": calculate_hydrostatic_pressure,
+    "continuity": calculate_continuity,
+    "bernoulli": calculate_bernoulli,
+}
+
+
+FLUID_DEFAULTS = {
+    "fluid_properties": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+        "reference_density_kg_m3": REFERENCE_WATER_DENSITY_KG_M3,
+    },
+    "hydrostatic_pressure": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+        "surface_gauge_pressure_pa": 0.0,
+    },
+    "continuity": {},
+    "bernoulli": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+        "pump_head_m": 0.0,
+        "turbine_head_m": 0.0,
+        "head_loss_m": 0.0,
+    },
+}
+
+
+FLUID_STRICTLY_POSITIVE = {
+    "fluid_properties": {
+        "density_kg_m3",
+        "gravity_m_s2",
+        "reference_density_kg_m3",
+    },
+    "hydrostatic_pressure": {
+        "density_kg_m3",
+        "gravity_m_s2",
+    },
+    "continuity": {
+        "area_m2",
+        "density_kg_m3",
+    },
+    "bernoulli": {
+        "density_kg_m3",
+        "gravity_m_s2",
+    },
+}
+
+
+def _rejected(
+    method: str,
+    parameter: str,
+    code: str,
+    message: str,
+) -> FluidQualityReport:
+    return FluidQualityReport(
+        status="REJECTED",
+        method=method,
+        validation=ValidationReport(
+            valid=False,
+            issues=(ValidationIssue(parameter, code, message),),
+        ),
+    )
+
+
+def calculate_fluid_quantity(
+    method: str,
+    parameters: dict[str, Any],
+    tolerance: float = 1e-8,
+) -> FluidQualityReport:
+    """Validate, calculate and independently verify a fluid result."""
+
+    if (
+        not isinstance(method, str)
+        or method not in FLUID_SPECIFICATIONS
+    ):
+        return _rejected(
+            str(method),
+            "method",
+            "unsupported_method",
+            f"Unsupported fluid mechanics method: {method}",
+        )
+
+    if not isinstance(parameters, dict):
+        return _rejected(
+            method,
+            "parameters",
+            "invalid_type",
+            "Parameters must be supplied as a dictionary.",
+        )
+
+    validation = validate_parameters(
+        parameters,
+        FLUID_SPECIFICATIONS[method],
+        reject_unknown=True,
+    )
+
+    issues = list(validation.issues)
+
+    optional_names = {
+        specification.name
+        for specification in FLUID_SPECIFICATIONS[method]
+        if not specification.required
+    }
+
+    for name in optional_names:
+        if name in parameters and parameters[name] is None:
+            issues.append(
+                ValidationIssue(
+                    name,
+                    "invalid_type",
+                    f"Optional parameter '{name}' cannot be null when supplied.",
+                )
+            )
+
+    for name in FLUID_STRICTLY_POSITIVE[method]:
+        value = parameters.get(name)
+
+        if is_finite_number(value) and value <= 0:
+            issues.append(
+                ValidationIssue(
+                    name,
+                    "not_positive",
+                    f"Parameter '{name}' must be greater than zero.",
+                )
+            )
+
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
+        issues.append(
+            ValidationIssue(
+                "tolerance",
+                "not_numeric",
+                "Tolerance must be numeric.",
+            )
+        )
+    elif not is_finite_number(tolerance):
+        issues.append(
+            ValidationIssue(
+                "tolerance",
+                "not_finite",
+                "Tolerance must be finite.",
+            )
+        )
+    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
+        issues.append(
+            ValidationIssue(
+                "tolerance",
+                "invalid_tolerance",
+                "Tolerance must be positive and no greater than 0.01.",
+            )
+        )
+
+    validation = ValidationReport(
+        valid=not issues,
+        issues=tuple(issues),
+    )
+
+    if not validation.valid:
+        return FluidQualityReport(
+            status="REJECTED",
+            method=method,
+            validation=validation,
+        )
+
+    # Expand optional defaults so the calculator and verifier receive
+    # precisely the same explicit inputs.
+    effective_parameters = dict(FLUID_DEFAULTS[method])
+    effective_parameters.update(parameters)
+
+    try:
+        result = FLUID_CALCULATORS[method](**effective_parameters)
+    except (TypeError, ValueError, ArithmeticError, OverflowError) as exc:
+        return FluidQualityReport(
+            status="FAILED",
+            method=method,
+            validation=validation,
+            error=f"Calculation error: {exc}",
+        )
+
+    try:
+        verification = verify_fluid_result(
+            method=method,
+            parameters=effective_parameters,
+            result=result,
+            tolerance=tolerance,
+        )
+    except (TypeError, ValueError, ArithmeticError, OverflowError) as exc:
+        return FluidQualityReport(
+            status="FAILED",
+            method=method,
+            validation=validation,
+            result=result,
+            error=f"Verification error: {exc}",
+        )
+
+    if not verification.passed:
+        failed_checks = [
+            check.name
+            for check in verification.checks
+            if not check.passed
+        ]
+
+        return FluidQualityReport(
+            status="FAILED",
+            method=method,
+            validation=validation,
+            result=result,
+            verification=verification,
+            error=(
+                verification.error
+                or "Independent verification failed: "
+                + ", ".join(failed_checks)
+            ),
+        )
+
+    return FluidQualityReport(
+        status="PASS",
+        method=method,
+        validation=validation,
+        result=result,
+        verification=verification,
+    )

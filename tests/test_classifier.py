@@ -31,6 +31,36 @@ class ClassifierTests(unittest.TestCase):
         )
         self.assertIn("mechanical", result.domains)
 
+    def test_fluid_task(self):
+        result = classify_task(
+            "Calculate hydrostatic pressure and Bernoulli head loss "
+            "for pipe flow using fluid mechanics."
+        )
+        self.assertIn("fluid", result.domains)
+        self.assertEqual(result.primary_domain, "fluid")
+
+    def test_fluid_properties_task(self):
+        result = classify_task(
+            "Determine fluid density, specific weight and specific gravity."
+        )
+        self.assertIn("fluid", result.domains)
+
+    def test_fluid_and_mechanical_task(self):
+        result = classify_task(
+            "Evaluate HVAC pump pressure drop and Bernoulli pipe flow."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertIn("fluid", result.domains)
+        self.assertIn("mechanical", result.domains)
+
+    def test_fluid_and_civil_task(self):
+        result = classify_task(
+            "Design a hydraulic spillway and calculate hydrostatic pressure."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertIn("fluid", result.domains)
+        self.assertIn("civil", result.domains)
+
     def test_multi_disciplinary_task(self):
         result = classify_task(
             "Review structural steel beams and electrical cable sizing."

@@ -1,0 +1,348 @@
+"""Core fluid mechanics calculations using SI units and explicit assumptions."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from agent.engineering.validation import is_finite_number
+
+
+STANDARD_GRAVITY_M_S2 = 9.80665
+REFERENCE_WATER_DENSITY_KG_M3 = 1000.0
+
+
+@dataclass(frozen=True)
+class FluidResult:
+    """Structured result from a fluid mechanics calculation."""
+
+    method: str
+    quantities: dict[str, float]
+    units: dict[str, str]
+    assumptions: tuple[str, ...]
+
+
+def _validate_positive(**values: Any) -> None:
+    """Require finite, strictly positive numeric values."""
+
+    for name, value in values.items():
+        if not is_finite_number(value) or value <= 0:
+            raise ValueError(
+                f"{name} must be a finite number greater than zero."
+            )
+
+
+def _validate_non_negative(**values: Any) -> None:
+    """Require finite, non-negative numeric values."""
+
+    for name, value in values.items():
+        if not is_finite_number(value) or value < 0:
+            raise ValueError(
+                f"{name} must be finite and non-negative."
+            )
+
+
+def _validate_finite(**values: Any) -> None:
+    """Require finite numeric values, allowing signed quantities."""
+
+    for name, value in values.items():
+        if not is_finite_number(value):
+            raise ValueError(f"{name} must be finite and numeric.")
+
+
+def _build_result(
+    method: str,
+    quantities: dict[str, float],
+    units: dict[str, str],
+    assumptions: tuple[str, ...],
+) -> FluidResult:
+    """Reject non-finite calculated quantities."""
+
+    for name, value in quantities.items():
+        if not is_finite_number(value):
+            raise ArithmeticError(
+                f"Calculated quantity '{name}' is not finite."
+            )
+
+    return FluidResult(
+        method=method,
+        quantities=quantities,
+        units=units,
+        assumptions=assumptions,
+    )
+
+
+def calculate_fluid_properties(
+    density_kg_m3: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    reference_density_kg_m3: float = REFERENCE_WATER_DENSITY_KG_M3,
+) -> FluidResult:
+    """Calculate specific weight and specific gravity from density."""
+
+    _validate_positive(
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+        reference_density_kg_m3=reference_density_kg_m3,
+    )
+
+    specific_weight_n_m3 = density_kg_m3 * gravity_m_s2
+    specific_gravity = density_kg_m3 / reference_density_kg_m3
+
+    return _build_result(
+        method="fluid_properties",
+        quantities={
+            "density_kg_m3": float(density_kg_m3),
+            "gravity_m_s2": float(gravity_m_s2),
+            "reference_density_kg_m3": float(
+                reference_density_kg_m3
+            ),
+            "specific_weight_n_m3": specific_weight_n_m3,
+            "specific_gravity": specific_gravity,
+        },
+        units={
+            "density_kg_m3": "kg/m^3",
+            "gravity_m_s2": "m/s^2",
+            "reference_density_kg_m3": "kg/m^3",
+            "specific_weight_n_m3": "N/m^3",
+            "specific_gravity": "dimensionless",
+        },
+        assumptions=(
+            "Fluid density is uniform for the calculation.",
+            "Gravitational acceleration is constant.",
+            "Specific gravity is relative to the supplied reference density.",
+            "Specific weight is density multiplied by gravitational acceleration.",
+        ),
+    )
+
+
+def calculate_hydrostatic_pressure(
+    density_kg_m3: float,
+    depth_m: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    surface_gauge_pressure_pa: float = 0.0,
+) -> FluidResult:
+    """Calculate gauge pressure at depth in a static fluid."""
+
+    _validate_positive(
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+    )
+    _validate_non_negative(depth_m=depth_m)
+    _validate_finite(
+        surface_gauge_pressure_pa=surface_gauge_pressure_pa
+    )
+
+    pressure_increase_pa = (
+        density_kg_m3 * gravity_m_s2 * depth_m
+    )
+    bottom_gauge_pressure_pa = (
+        surface_gauge_pressure_pa + pressure_increase_pa
+    )
+
+    return _build_result(
+        method="hydrostatic_pressure",
+        quantities={
+            "density_kg_m3": float(density_kg_m3),
+            "depth_m": float(depth_m),
+            "gravity_m_s2": float(gravity_m_s2),
+            "surface_gauge_pressure_pa": float(
+                surface_gauge_pressure_pa
+            ),
+            "pressure_increase_pa": pressure_increase_pa,
+            "bottom_gauge_pressure_pa": bottom_gauge_pressure_pa,
+        },
+        units={
+            "density_kg_m3": "kg/m^3",
+            "depth_m": "m",
+            "gravity_m_s2": "m/s^2",
+            "surface_gauge_pressure_pa": "Pa",
+            "pressure_increase_pa": "Pa",
+            "bottom_gauge_pressure_pa": "Pa",
+        },
+        assumptions=(
+            "Fluid is static and has uniform density.",
+            "Gravitational acceleration is constant.",
+            "Depth is measured vertically downward from the free surface.",
+            "Pressures are gauge pressures relative to the same reference.",
+            "Surface gauge pressure is uniform over the fluid surface.",
+        ),
+    )
+
+
+def calculate_continuity(
+    area_m2: float,
+    velocity_m_s: float,
+    density_kg_m3: float,
+) -> FluidResult:
+    """Calculate volumetric and mass flow rates for steady flow."""
+
+    _validate_positive(
+        area_m2=area_m2,
+        density_kg_m3=density_kg_m3,
+    )
+    _validate_non_negative(velocity_m_s=velocity_m_s)
+
+    volumetric_flow_m3_s = area_m2 * velocity_m_s
+    mass_flow_kg_s = density_kg_m3 * volumetric_flow_m3_s
+
+    return _build_result(
+        method="continuity",
+        quantities={
+            "area_m2": float(area_m2),
+            "velocity_m_s": float(velocity_m_s),
+            "density_kg_m3": float(density_kg_m3),
+            "volumetric_flow_m3_s": volumetric_flow_m3_s,
+            "mass_flow_kg_s": mass_flow_kg_s,
+        },
+        units={
+            "area_m2": "m^2",
+            "velocity_m_s": "m/s",
+            "density_kg_m3": "kg/m^3",
+            "volumetric_flow_m3_s": "m^3/s",
+            "mass_flow_kg_s": "kg/s",
+        },
+        assumptions=(
+            "Flow velocity is the cross-sectional average velocity.",
+            "Area is the effective flow area perpendicular to the flow.",
+            "Density is uniform across the section.",
+            "Flow rates are reported as non-negative magnitudes.",
+            "The calculation represents steady flow at one section.",
+        ),
+    )
+
+
+def calculate_bernoulli(
+    pressure1_pa: float,
+    velocity1_m_s: float,
+    elevation1_m: float,
+    velocity2_m_s: float,
+    elevation2_m: float,
+    density_kg_m3: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    pump_head_m: float = 0.0,
+    turbine_head_m: float = 0.0,
+    head_loss_m: float = 0.0,
+) -> FluidResult:
+    """Calculate downstream pressure using the extended Bernoulli equation.
+
+    Pressures are gauge pressures measured against the same reference.
+    The energy equation is:
+
+        p1/(rho*g) + v1^2/(2*g) + z1 + hp
+        = p2/(rho*g) + v2^2/(2*g) + z2 + ht + hL
+    """
+
+    _validate_positive(
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+    )
+    _validate_non_negative(
+        velocity1_m_s=velocity1_m_s,
+        velocity2_m_s=velocity2_m_s,
+        pump_head_m=pump_head_m,
+        turbine_head_m=turbine_head_m,
+        head_loss_m=head_loss_m,
+    )
+    _validate_finite(
+        pressure1_pa=pressure1_pa,
+        elevation1_m=elevation1_m,
+        elevation2_m=elevation2_m,
+    )
+
+    pressure_head1_m = pressure1_pa / (
+        density_kg_m3 * gravity_m_s2
+    )
+    velocity_head1_m = velocity1_m_s**2 / (
+        2.0 * gravity_m_s2
+    )
+    velocity_head2_m = velocity2_m_s**2 / (
+        2.0 * gravity_m_s2
+    )
+
+    total_head1_m = (
+        pressure_head1_m
+        + velocity_head1_m
+        + elevation1_m
+    )
+
+    total_head2_m = (
+        total_head1_m
+        + pump_head_m
+        - turbine_head_m
+        - head_loss_m
+    )
+
+    pressure_head2_m = (
+        total_head2_m
+        - velocity_head2_m
+        - elevation2_m
+    )
+
+    pressure2_pa = (
+        pressure_head2_m * density_kg_m3 * gravity_m_s2
+    )
+
+    energy_balance_residual_m = (
+        total_head1_m
+        + pump_head_m
+        - turbine_head_m
+        - head_loss_m
+        - (
+            pressure_head2_m
+            + velocity_head2_m
+            + elevation2_m
+        )
+    )
+
+    return _build_result(
+        method="bernoulli",
+        quantities={
+            "pressure1_pa": float(pressure1_pa),
+            "pressure2_pa": pressure2_pa,
+            "velocity1_m_s": float(velocity1_m_s),
+            "velocity2_m_s": float(velocity2_m_s),
+            "elevation1_m": float(elevation1_m),
+            "elevation2_m": float(elevation2_m),
+            "density_kg_m3": float(density_kg_m3),
+            "gravity_m_s2": float(gravity_m_s2),
+            "pressure_head1_m": pressure_head1_m,
+            "pressure_head2_m": pressure_head2_m,
+            "velocity_head1_m": velocity_head1_m,
+            "velocity_head2_m": velocity_head2_m,
+            "pump_head_m": float(pump_head_m),
+            "turbine_head_m": float(turbine_head_m),
+            "head_loss_m": float(head_loss_m),
+            "total_head1_m": total_head1_m,
+            "total_head2_m": total_head2_m,
+            "energy_balance_residual_m": energy_balance_residual_m,
+        },
+        units={
+            "pressure1_pa": "Pa",
+            "pressure2_pa": "Pa",
+            "velocity1_m_s": "m/s",
+            "velocity2_m_s": "m/s",
+            "elevation1_m": "m",
+            "elevation2_m": "m",
+            "density_kg_m3": "kg/m^3",
+            "gravity_m_s2": "m/s^2",
+            "pressure_head1_m": "m",
+            "pressure_head2_m": "m",
+            "velocity_head1_m": "m",
+            "velocity_head2_m": "m",
+            "pump_head_m": "m",
+            "turbine_head_m": "m",
+            "head_loss_m": "m",
+            "total_head1_m": "m",
+            "total_head2_m": "m",
+            "energy_balance_residual_m": "m",
+        },
+        assumptions=(
+            "Steady flow between the two specified sections.",
+            "Fluid density is constant between sections.",
+            "The same gauge-pressure reference is used at both sections.",
+            "Velocity values represent cross-sectional average speeds.",
+            "The extended Bernoulli energy equation applies.",
+            "Pump head adds energy; turbine head and head loss remove energy.",
+            "No separate correction factors for non-uniform velocity profiles.",
+            "A negative predicted gauge pressure is not automatically rejected.",
+            "Cavitation, compressibility and multiphase effects are not assessed.",
+        ),
+    )

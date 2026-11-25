@@ -41,6 +41,16 @@ DOMAIN_KEYWORDS = {
         "refrigeration", "ductwork", "mep routing",
         "pressure drop", "combustion",
     },
+    "fluid": {
+        "fluid mechanics", "fluid properties",
+        "hydrostatic", "hydrostatics",
+        "hydraulics", "hydraulic",
+        "bernoulli", "continuity equation",
+        "reynolds number", "pipe flow",
+        "head loss", "pressure head",
+        "volumetric flow", "mass flow",
+        "specific gravity", "specific weight",
+    },
 }
 
 

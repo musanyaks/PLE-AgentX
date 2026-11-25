@@ -1,0 +1,334 @@
+"""Tests for validated fluid mechanics workflows."""
+
+import json
+import unittest
+from dataclasses import asdict
+from unittest.mock import patch
+
+from agent.engineering.fluid_workflow import (
+    calculate_fluid_quantity,
+)
+from agent.verification.fluid_checks import FluidVerificationReport
+
+
+class FluidWorkflowTests(unittest.TestCase):
+
+    def setUp(self):
+        self.cases = {
+            "fluid_properties": {
+                "density_kg_m3": 1000.0,
+            },
+            "hydrostatic_pressure": {
+                "density_kg_m3": 1000.0,
+                "depth_m": 1.0,
+            },
+            "continuity": {
+                "area_m2": 0.01,
+                "velocity_m_s": 2.0,
+                "density_kg_m3": 1000.0,
+            },
+            "bernoulli": {
+                "pressure1_pa": 100000.0,
+                "velocity1_m_s": 2.0,
+                "elevation1_m": 0.0,
+                "velocity2_m_s": 2.0,
+                "elevation2_m": 0.0,
+                "density_kg_m3": 1000.0,
+            },
+        }
+
+    def test_all_four_methods_pass(self):
+        for method, parameters in self.cases.items():
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "PASS")
+                self.assertTrue(report.passed)
+                self.assertTrue(report.validation.valid)
+                self.assertIsNotNone(report.result)
+                self.assertIsNotNone(report.verification)
+                self.assertTrue(report.verification.passed)
+                self.assertIsNone(report.error)
+
+    def test_all_reports_are_json_serializable(self):
+        for method, parameters in self.cases.items():
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+                serialized = json.dumps(asdict(report), allow_nan=False)
+                self.assertIsInstance(serialized, str)
+
+    def test_fluid_properties_defaults_are_expanded(self):
+        report = calculate_fluid_quantity(
+            "fluid_properties",
+            {"density_kg_m3": 1000.0},
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.80665,
+        )
+        self.assertEqual(
+            report.result.quantities["reference_density_kg_m3"],
+            1000.0,
+        )
+
+    def test_hydrostatic_defaults_are_expanded(self):
+        report = calculate_fluid_quantity(
+            "hydrostatic_pressure",
+            {"density_kg_m3": 1000.0, "depth_m": 1.0},
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.80665,
+        )
+        self.assertEqual(
+            report.result.quantities["surface_gauge_pressure_pa"],
+            0.0,
+        )
+
+    def test_bernoulli_defaults_are_expanded(self):
+        report = calculate_fluid_quantity(
+            "bernoulli",
+            self.cases["bernoulli"],
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(report.result.quantities["pump_head_m"], 0.0)
+        self.assertEqual(report.result.quantities["turbine_head_m"], 0.0)
+        self.assertEqual(report.result.quantities["head_loss_m"], 0.0)
+
+    def test_explicit_optional_parameters_are_respected(self):
+        report = calculate_fluid_quantity(
+            "bernoulli",
+            {
+                **self.cases["bernoulli"],
+                "gravity_m_s2": 9.81,
+                "pump_head_m": 3.0,
+                "turbine_head_m": 0.5,
+                "head_loss_m": 1.0,
+            },
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(report.result.quantities["gravity_m_s2"], 9.81)
+        self.assertEqual(report.result.quantities["pump_head_m"], 3.0)
+        self.assertEqual(report.result.quantities["turbine_head_m"], 0.5)
+        self.assertEqual(report.result.quantities["head_loss_m"], 1.0)
+
+    def test_unsupported_method_is_rejected(self):
+        report = calculate_fluid_quantity("unsupported", {})
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertFalse(report.passed)
+        self.assertEqual(
+            report.validation.issues[0].code,
+            "unsupported_method",
+        )
+
+    def test_non_string_method_is_rejected(self):
+        report = calculate_fluid_quantity(None, {})
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_non_dictionary_parameters_are_rejected(self):
+        report = calculate_fluid_quantity("continuity", [])
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertEqual(
+            report.validation.issues[0].parameter,
+            "parameters",
+        )
+
+    def test_missing_required_parameter_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "hydrostatic_pressure",
+            {"density_kg_m3": 1000.0},
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "missing",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_unknown_parameter_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "continuity",
+            {
+                **self.cases["continuity"],
+                "unrecognized": 12.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "unknown_parameter",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_null_optional_parameter_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "fluid_properties",
+            {
+                "density_kg_m3": 1000.0,
+                "gravity_m_s2": None,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "invalid_type",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_boolean_numeric_input_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "continuity",
+            {
+                "area_m2": True,
+                "velocity_m_s": 2.0,
+                "density_kg_m3": 1000.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_zero_density_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "fluid_properties",
+            {"density_kg_m3": 0.0},
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "not_positive",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_zero_depth_is_valid(self):
+        report = calculate_fluid_quantity(
+            "hydrostatic_pressure",
+            {"density_kg_m3": 1000.0, "depth_m": 0.0},
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(
+            report.result.quantities["pressure_increase_pa"],
+            0.0,
+        )
+
+    def test_zero_velocity_is_valid_for_continuity(self):
+        report = calculate_fluid_quantity(
+            "continuity",
+            {
+                "area_m2": 0.01,
+                "velocity_m_s": 0.0,
+                "density_kg_m3": 1000.0,
+            },
+        )
+
+        self.assertTrue(report.passed)
+        self.assertEqual(
+            report.result.quantities["volumetric_flow_m3_s"],
+            0.0,
+        )
+
+    def test_signed_gauge_pressure_and_elevation_are_valid(self):
+        report = calculate_fluid_quantity(
+            "bernoulli",
+            {
+                **self.cases["bernoulli"],
+                "pressure1_pa": -5000.0,
+                "elevation1_m": -2.0,
+                "elevation2_m": 1.0,
+            },
+        )
+
+        self.assertTrue(report.passed)
+
+    def test_negative_velocity_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "continuity",
+            {
+                "area_m2": 0.01,
+                "velocity_m_s": -2.0,
+                "density_kg_m3": 1000.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_negative_head_loss_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "bernoulli",
+            {
+                **self.cases["bernoulli"],
+                "head_loss_m": -1.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_invalid_tolerances_are_rejected(self):
+        for tolerance in (0, -1, 0.02, float("inf"), float("nan"), True):
+            with self.subTest(tolerance=tolerance):
+                report = calculate_fluid_quantity(
+                    "continuity",
+                    self.cases["continuity"],
+                    tolerance=tolerance,
+                )
+                self.assertEqual(report.status, "REJECTED")
+
+    def test_calculation_overflow_returns_failed_report(self):
+        report = calculate_fluid_quantity(
+            "fluid_properties",
+            {"density_kg_m3": 1e308, "gravity_m_s2": 1e308},
+        )
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertFalse(report.passed)
+        self.assertIsNotNone(report.error)
+
+    def test_verification_failure_prevents_pass(self):
+        failed_verification = FluidVerificationReport(
+            method="continuity",
+            passed=False,
+            checks=(),
+            error="Injected verification failure.",
+        )
+
+        with patch(
+            "agent.engineering.fluid_workflow.verify_fluid_result",
+            return_value=failed_verification,
+        ):
+            report = calculate_fluid_quantity(
+                "continuity",
+                self.cases["continuity"],
+            )
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertFalse(report.passed)
+        self.assertFalse(report.verification.passed)
+        self.assertIn("Injected verification failure", report.error)
+
+    def test_verification_exception_returns_failed_report(self):
+        with patch(
+            "agent.engineering.fluid_workflow.verify_fluid_result",
+            side_effect=ValueError("Verifier unavailable."),
+        ):
+            report = calculate_fluid_quantity(
+                "continuity",
+                self.cases["continuity"],
+            )
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertIsNotNone(report.result)
+        self.assertIsNone(report.verification)
+        self.assertIn("Verification error", report.error)
+
+
+if __name__ == "__main__":
+    unittest.main()

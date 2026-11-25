@@ -1,0 +1,288 @@
+"""Tests for independent fluid mechanics verification."""
+
+import json
+import unittest
+from dataclasses import asdict, replace
+
+from agent.engineering.fluid_mechanics import (
+    calculate_bernoulli,
+    calculate_continuity,
+    calculate_fluid_properties,
+    calculate_hydrostatic_pressure,
+)
+from agent.verification.fluid_checks import verify_fluid_result
+
+
+class FluidVerificationTests(unittest.TestCase):
+
+    def setUp(self):
+        self.cases = {
+            "fluid_properties": (
+                {
+                    "density_kg_m3": 1000,
+                    "gravity_m_s2": 9.80665,
+                    "reference_density_kg_m3": 1000,
+                },
+                calculate_fluid_properties(1000),
+            ),
+            "hydrostatic_pressure": (
+                {
+                    "density_kg_m3": 1000,
+                    "depth_m": 2,
+                    "gravity_m_s2": 9.80665,
+                    "surface_gauge_pressure_pa": 0,
+                },
+                calculate_hydrostatic_pressure(1000, 2),
+            ),
+            "continuity": (
+                {
+                    "area_m2": 0.01,
+                    "velocity_m_s": 2,
+                    "density_kg_m3": 1000,
+                },
+                calculate_continuity(0.01, 2, 1000),
+            ),
+            "bernoulli": (
+                {
+                    "pressure1_pa": 100000,
+                    "velocity1_m_s": 2,
+                    "elevation1_m": 0,
+                    "velocity2_m_s": 3,
+                    "elevation2_m": 2,
+                    "density_kg_m3": 1000,
+                    "gravity_m_s2": 9.80665,
+                    "pump_head_m": 5,
+                    "turbine_head_m": 1,
+                    "head_loss_m": 0.5,
+                },
+                calculate_bernoulli(
+                    pressure1_pa=100000,
+                    velocity1_m_s=2,
+                    elevation1_m=0,
+                    velocity2_m_s=3,
+                    elevation2_m=2,
+                    density_kg_m3=1000,
+                    pump_head_m=5,
+                    turbine_head_m=1,
+                    head_loss_m=0.5,
+                ),
+            ),
+        }
+
+    def test_all_four_methods_pass_independent_verification(self):
+        for method, (parameters, result) in self.cases.items():
+            with self.subTest(method=method):
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    result,
+                )
+                self.assertTrue(report.passed, report.error)
+                self.assertIsNone(report.error)
+                self.assertTrue(report.checks)
+                self.assertTrue(
+                    all(check.passed for check in report.checks)
+                )
+
+    def test_every_reported_quantity_is_checked(self):
+        for method, (_, result) in self.cases.items():
+            with self.subTest(method=method):
+                report = verify_fluid_result(
+                    method,
+                    self.cases[method][0],
+                    result,
+                )
+                checked_names = {check.name for check in report.checks}
+                self.assertEqual(
+                    checked_names,
+                    set(result.quantities),
+                )
+
+    def test_tampered_quantity_is_rejected(self):
+        for method, (parameters, result) in self.cases.items():
+            with self.subTest(method=method):
+                quantities = dict(result.quantities)
+                first_key = next(iter(quantities))
+                quantities[first_key] += 100
+
+                tampered = replace(
+                    result,
+                    quantities=quantities,
+                )
+
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    tampered,
+                )
+
+                self.assertFalse(report.passed)
+                self.assertTrue(
+                    any(not check.passed for check in report.checks)
+                )
+
+    def test_wrong_units_are_rejected(self):
+        parameters, result = self.cases["continuity"]
+        units = dict(result.units)
+        units["volumetric_flow_m3_s"] = "L/s"
+
+        tampered = replace(result, units=units)
+        report = verify_fluid_result(
+            "continuity",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("units", report.error.lower())
+
+    def test_missing_quantity_is_rejected(self):
+        parameters, result = self.cases["hydrostatic_pressure"]
+        quantities = dict(result.quantities)
+        quantities.pop("pressure_increase_pa")
+
+        tampered = replace(result, quantities=quantities)
+        report = verify_fluid_result(
+            "hydrostatic_pressure",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("keys", report.error.lower())
+
+    def test_extra_quantity_is_rejected(self):
+        parameters, result = self.cases["continuity"]
+        quantities = dict(result.quantities)
+        quantities["unverified_quantity"] = 123
+
+        tampered = replace(result, quantities=quantities)
+        report = verify_fluid_result(
+            "continuity",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_non_finite_quantity_is_rejected(self):
+        parameters, result = self.cases["bernoulli"]
+        quantities = dict(result.quantities)
+        quantities["pressure2_pa"] = float("nan")
+
+        tampered = replace(result, quantities=quantities)
+        report = verify_fluid_result(
+            "bernoulli",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        pressure_check = next(
+            check for check in report.checks
+            if check.name == "pressure2_pa"
+        )
+        self.assertFalse(pressure_check.passed)
+
+    def test_wrong_method_is_rejected(self):
+        parameters, result = self.cases["continuity"]
+
+        report = verify_fluid_result(
+            "bernoulli",
+            parameters,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIsNotNone(report.error)
+
+    def test_unknown_method_is_rejected(self):
+        parameters, result = self.cases["continuity"]
+
+        report = verify_fluid_result(
+            "unknown_method",
+            parameters,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_missing_parameter_is_rejected(self):
+        parameters, result = self.cases["continuity"]
+        incomplete = dict(parameters)
+        incomplete.pop("density_kg_m3")
+
+        report = verify_fluid_result(
+            "continuity",
+            incomplete,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_extra_parameter_is_rejected(self):
+        parameters, result = self.cases["continuity"]
+        extended = dict(parameters)
+        extended["unexpected"] = 123
+
+        report = verify_fluid_result(
+            "continuity",
+            extended,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_invalid_tolerances_are_rejected(self):
+        parameters, result = self.cases["continuity"]
+
+        for tolerance in (0, -1, 0.02, float("nan"), float("inf"), True):
+            with self.subTest(tolerance=tolerance):
+                report = verify_fluid_result(
+                    "continuity",
+                    parameters,
+                    result,
+                    tolerance=tolerance,
+                )
+                self.assertFalse(report.passed)
+
+    def test_invalid_result_type_is_rejected(self):
+        parameters, _ = self.cases["continuity"]
+
+        report = verify_fluid_result(
+            "continuity",
+            parameters,
+            {"quantities": {}},
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_invalid_parameter_type_is_rejected(self):
+        _, result = self.cases["continuity"]
+
+        report = verify_fluid_result(
+            "continuity",
+            None,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+
+    def test_verification_report_is_json_serializable(self):
+        for method, (parameters, result) in self.cases.items():
+            with self.subTest(method=method):
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    result,
+                )
+
+                encoded = json.dumps(
+                    asdict(report),
+                    allow_nan=False,
+                )
+                self.assertIsInstance(encoded, str)
+
+
+if __name__ == "__main__":
+    unittest.main()

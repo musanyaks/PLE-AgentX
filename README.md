@@ -8,9 +8,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/Engineering-4%20Disciplines-orange" alt="Four engineering disciplines">
+  <img src="https://img.shields.io/badge/Engineering-5%20Disciplines-orange" alt="Five engineering disciplines">
   <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent verification">
-  <img src="https://img.shields.io/badge/Tests-341%20Passing-brightgreen" alt="341 passing tests">
+  <img src="https://img.shields.io/badge/Tests-434%20Passing-brightgreen" alt="434 passing tests">
   <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active development">
 </p>
 
@@ -20,7 +20,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, and mechanical calculation foundations are implemented and integrated into the agent. Broader engineering capabilities and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, and basic fluid mechanics calculation foundations are implemented and integrated into the agent. Broader engineering capabilities and official competition evaluation remain in progress.
 
 ---
 
@@ -62,7 +62,7 @@ The engineering classifier provides domain guidance. It does not prevent the age
 
 | Capability | Description |
 |---|---|
-| Engineering classification | Identifies structural, civil, electrical, and mechanical tasks |
+| Engineering classification | Identifies structural, civil, electrical, mechanical, and fluid tasks |
 | Unit conversion | Converts supported engineering units |
 | Input validation | Checks parameter types, ranges, and numerical validity |
 | Engineering calculations | Executes deterministic calculation methods |
@@ -87,13 +87,13 @@ PLE-AgentX separates task orchestration, engineering computation, and independen
                           v
                 ENGINEERING CLASSIFIER
                           |
-          +---------------+---------------+---------------+
-          |               |               |               |
-          v               v               v               v
-      STRUCTURAL        CIVIL         ELECTRICAL       MECHANICAL
-      WORKFLOWS       WORKFLOWS       WORKFLOWS        WORKFLOWS
-          |               |               |               |
-          +---------------+---------------+---------------+
+          +---------------+---------------+---------------+---------------+---------------+
+          |               |               |               |               |
+          v               v               v               v               v
+      STRUCTURAL        CIVIL         ELECTRICAL       MECHANICAL          FLUID
+      WORKFLOWS       WORKFLOWS       WORKFLOWS        WORKFLOWS        WORKFLOWS
+          |               |               |               |               |
+          +---------------+---------------+---------------+---------------+---------------+
                                           |
                                           v
                                  INPUT VALIDATION
@@ -235,6 +235,36 @@ The methods document their physical assumptions and use SI units.
 
 The initial mechanical module does not implement fatigue design, bearing selection, pressure-vessel design, or machine-code compliance.
 
+### 5. Fluid Mechanics
+
+Implemented modules:
+
+- `agent/engineering/fluid_mechanics.py`
+- `agent/engineering/fluid_workflow.py`
+- `agent/verification/fluid_checks.py`
+
+Four supported calculation methods:
+
+| Method | Supported calculations |
+|---|---|
+| Fluid properties | Specific weight and specific gravity from density |
+| Hydrostatic pressure | Gauge pressure at a specified fluid depth |
+| Continuity | Volumetric flow rate and mass flow rate |
+| Bernoulli equation | Downstream pressure using velocity, elevation, pump head, turbine head, and head loss |
+
+The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
+
+**Model conventions and assumptions**
+
+- Hydrostatic pressure is expressed as gauge pressure.
+- Bernoulli pressures use a common gauge-pressure reference.
+- Bernoulli velocities are non-negative speeds; elevations may be signed.
+- Pump head adds energy, while turbine head and head loss subtract energy.
+- Standard gravity defaults to 9.80665 m/s².
+- Reference water density defaults to 1,000 kg/m³ for specific-gravity calculations.
+
+These are basic idealized calculations. The module does not implement pipe-network design, transient-flow analysis, cavitation analysis, or hydraulic-code compliance.
+
 ---
 
 ## Verification and Quality Control
@@ -317,7 +347,9 @@ PLE-AgentX/
 │   │   ├── electrical.py
 │   │   ├── electrical_workflow.py
 │   │   ├── mechanical.py
-│   │   └── mechanical_workflow.py
+│   │   ├── mechanical_workflow.py
+│   │   ├── fluid_mechanics.py
+│   │   └── fluid_workflow.py
 │   │
 │   └── verification/
 │       ├── __init__.py
@@ -325,7 +357,8 @@ PLE-AgentX/
 │       ├── structural_checks.py
 │       ├── civil_checks.py
 │       ├── electrical_checks.py
-│       └── mechanical_checks.py
+│       ├── mechanical_checks.py
+│       └── fluid_checks.py
 │
 ├── tests/
 │   ├── test_agent_loop.py
@@ -340,6 +373,9 @@ PLE-AgentX/
 │   ├── test_electrical_verification.py
 │   ├── test_electrical_workflow.py
 │   ├── test_engineering_tools.py
+│   ├── test_fluid_mechanics.py
+│   ├── test_fluid_verification.py
+│   ├── test_fluid_workflow.py
 │   ├── test_mechanical.py
 │   ├── test_mechanical_verification.py
 │   ├── test_mechanical_workflow.py
@@ -388,13 +424,13 @@ uv pip install --python .venv/bin/python -r requirements.txt
 ### 4. Run the test suite
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 ```
 
 ### 5. Compile the project
 
 ```bash
-.venv/bin/python -m compileall -q agent tests serve.py
+uv run python -m compileall -q agent tests serve.py
 ```
 
 ### Competition execution
@@ -416,6 +452,7 @@ The automated tests cover:
 - Civil quantity calculations and verification
 - Electrical calculations and verification
 - Mechanical calculations and verification
+- Fluid mechanics calculations and verification
 - Engineering workflow behaviour
 - Agent tool registration and execution
 - Orchestration behaviour
@@ -423,16 +460,16 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 341 tests
+Ran 434 tests
 OK
 ```
 
-Recorded during the 25 November 2026 development session.
+Recorded during the 25 November 2026 development session, after integrating fluid mechanics.
 
 Additional checks:
 
 ```bash
-.venv/bin/python -m compileall -q agent tests serve.py
+uv run python -m compileall -q agent tests serve.py
 git diff --check
 git diff --cached --check
 ```
@@ -456,8 +493,10 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Electrical independent verification | Implemented |
 | Mechanical calculations | Implemented |
 | Mechanical independent verification | Implemented |
+| Fluid mechanics calculations | Implemented |
+| Fluid independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 341 passing |
+| Automated regression tests | 434 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -483,7 +522,8 @@ Test results establish the behaviour covered by the automated suite. They are no
 
 ### Phase 3 — Engineering capability expansion
 
-- [ ] Fluid mechanics.
+- [x] Basic fluid mechanics calculations and verification.
+- [ ] Extended fluid mechanics and pipe-network analysis.
 - [ ] Thermodynamics and heat transfer.
 - [ ] HVAC engineering.
 - [ ] Pump and piping calculations.

@@ -510,5 +510,68 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.final_message, result)
 
 
+    async def test_fluid_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Calculate hydrostatic pressure at one metre depth in water."
+        )
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_fluid_quantity",
+            {
+                "method": "hydrostatic_pressure",
+                "parameters": {
+                    "density_kg_m3": 1000.0,
+                    "depth_m": 1.0,
+                },
+            },
+            "call_fluid_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The bottom gauge pressure is 9806.65 Pa. "
+            "The calculation passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        completion_count = 0
+
+        async def simulated_complete(**kwargs):
+            nonlocal completion_count
+            completion_count += 1
+            if completion_count == 1:
+                return tool_reply
+            return final_reply
+
+        agent.complete = AsyncMock(side_effect=simulated_complete)
+
+        result = await agent.run()
+
+        self.assertEqual(completion_count, 2)
+        self.assertEqual(result, final_reply.text)
+
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_fluid_1",
+        )
+
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "PASS")
+        self.assertTrue(tool_result["verification"]["passed"])
+        self.assertAlmostEqual(
+            tool_result["result"]["quantities"]["bottom_gauge_pressure_pa"],
+            9806.65,
+        )
+        self.assertEqual(session.final_message, result)
+
+
 if __name__ == "__main__":
     unittest.main()

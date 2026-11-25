@@ -1,0 +1,424 @@
+"""Independent verification of fluid mechanics calculations."""
+
+from dataclasses import dataclass
+import math
+from typing import Any
+
+from agent.engineering.fluid_mechanics import FluidResult
+from agent.engineering.validation import (
+    MAX_VERIFICATION_TOLERANCE,
+    is_finite_number,
+)
+
+
+@dataclass(frozen=True)
+class FluidVerificationCheck:
+    name: str
+    passed: bool
+    expected: Any
+    actual: Any
+    residual: float | None
+    message: str
+
+
+@dataclass(frozen=True)
+class FluidVerificationReport:
+    method: str
+    passed: bool
+    checks: tuple[FluidVerificationCheck, ...]
+    error: str | None = None
+
+
+def _compare(
+    name: str,
+    expected: float,
+    actual: Any,
+    tolerance: float,
+) -> FluidVerificationCheck:
+    """Compare one reported quantity with an independent result."""
+
+    if not is_finite_number(expected):
+        return FluidVerificationCheck(
+            name, False, expected, actual, None,
+            "Independent expected value is not finite.",
+        )
+
+    if not is_finite_number(actual):
+        return FluidVerificationCheck(
+            name, False, expected, actual, None,
+            "Reported value is missing, non-numeric or non-finite.",
+        )
+
+    residual = abs(float(actual) - float(expected))
+    passed = math.isclose(
+        float(actual),
+        float(expected),
+        rel_tol=tolerance,
+        abs_tol=tolerance * 1e-12,
+    )
+
+    return FluidVerificationCheck(
+        name=name,
+        passed=passed,
+        expected=float(expected),
+        actual=float(actual),
+        residual=residual,
+        message=(
+            "Independent calculation agrees."
+            if passed
+            else "Reported quantity differs from independent calculation."
+        ),
+    )
+
+
+def _failed_report(method: str, error: str) -> FluidVerificationReport:
+    return FluidVerificationReport(
+        method=method,
+        passed=False,
+        checks=(),
+        error=error,
+    )
+
+
+def verify_fluid_result(
+    method: str,
+    parameters: dict[str, Any],
+    result: FluidResult,
+    tolerance: float = 1e-9,
+) -> FluidVerificationReport:
+    """Independently verify a fluid mechanics result."""
+
+    if not isinstance(method, str) or not method:
+        return _failed_report("unknown", "Method must be a non-empty string.")
+
+    if not isinstance(parameters, dict):
+        return _failed_report(method, "Parameters must be a dictionary.")
+
+    if (
+        not is_finite_number(tolerance)
+        or tolerance <= 0
+        or tolerance > MAX_VERIFICATION_TOLERANCE
+    ):
+        return _failed_report(
+            method,
+            "Tolerance must be finite, positive and no greater than 0.01.",
+        )
+
+    if not isinstance(result, FluidResult):
+        return _failed_report(method, "Result must be a FluidResult.")
+
+    if result.method != method:
+        return _failed_report(
+            method,
+            "Result method does not match requested verification method.",
+        )
+
+    if not isinstance(result.quantities, dict):
+        return _failed_report(method, "Result quantities must be a dictionary.")
+
+    if not isinstance(result.units, dict):
+        return _failed_report(method, "Result units must be a dictionary.")
+
+    if not isinstance(result.assumptions, tuple) or not result.assumptions:
+        return _failed_report(
+            method,
+            "Result assumptions must be a non-empty tuple.",
+        )
+
+    for assumption in result.assumptions:
+        if not isinstance(assumption, str) or not assumption.strip():
+            return _failed_report(
+                method,
+                "Every assumption must be a non-empty string.",
+            )
+
+    checks: list[FluidVerificationCheck] = []
+
+    try:
+        if method == "fluid_properties":
+            allowed = {
+                "density_kg_m3",
+                "gravity_m_s2",
+                "reference_density_kg_m3",
+            }
+            if set(parameters) != allowed:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(allowed)}.",
+                )
+
+            density = parameters["density_kg_m3"]
+            gravity = parameters["gravity_m_s2"]
+            reference = parameters["reference_density_kg_m3"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (density, gravity, reference)
+            ):
+                return _failed_report(method, "Inputs must be finite and positive.")
+
+            expected = {
+                "density_kg_m3": float(density),
+                "gravity_m_s2": float(gravity),
+                "reference_density_kg_m3": float(reference),
+                "specific_weight_n_m3": density * gravity,
+                "specific_gravity": density / reference,
+            }
+            expected_units = {
+                "density_kg_m3": "kg/m^3",
+                "gravity_m_s2": "m/s^2",
+                "reference_density_kg_m3": "kg/m^3",
+                "specific_weight_n_m3": "N/m^3",
+                "specific_gravity": "dimensionless",
+            }
+
+        elif method == "hydrostatic_pressure":
+            allowed = {
+                "density_kg_m3",
+                "depth_m",
+                "gravity_m_s2",
+                "surface_gauge_pressure_pa",
+            }
+            if set(parameters) != allowed:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(allowed)}.",
+                )
+
+            density = parameters["density_kg_m3"]
+            depth = parameters["depth_m"]
+            gravity = parameters["gravity_m_s2"]
+            surface = parameters["surface_gauge_pressure_pa"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (density, gravity)
+            ):
+                return _failed_report(method, "Density and gravity must be positive.")
+
+            if not is_finite_number(depth) or depth < 0:
+                return _failed_report(method, "Depth must be finite and non-negative.")
+
+            if not is_finite_number(surface):
+                return _failed_report(method, "Surface pressure must be finite.")
+
+            increase = density * gravity * depth
+            expected = {
+                "density_kg_m3": float(density),
+                "depth_m": float(depth),
+                "gravity_m_s2": float(gravity),
+                "surface_gauge_pressure_pa": float(surface),
+                "pressure_increase_pa": increase,
+                "bottom_gauge_pressure_pa": surface + increase,
+            }
+            expected_units = {
+                "density_kg_m3": "kg/m^3",
+                "depth_m": "m",
+                "gravity_m_s2": "m/s^2",
+                "surface_gauge_pressure_pa": "Pa",
+                "pressure_increase_pa": "Pa",
+                "bottom_gauge_pressure_pa": "Pa",
+            }
+
+        elif method == "continuity":
+            allowed = {
+                "area_m2",
+                "velocity_m_s",
+                "density_kg_m3",
+            }
+            if set(parameters) != allowed:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(allowed)}.",
+                )
+
+            area = parameters["area_m2"]
+            velocity = parameters["velocity_m_s"]
+            density = parameters["density_kg_m3"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (area, density)
+            ):
+                return _failed_report(
+                    method,
+                    "Area and density must be finite and positive.",
+                )
+
+            if not is_finite_number(velocity) or velocity < 0:
+                return _failed_report(
+                    method,
+                    "Velocity must be finite and non-negative.",
+                )
+
+            volume_flow = area * velocity
+            mass_flow = density * volume_flow
+
+            expected = {
+                "area_m2": float(area),
+                "velocity_m_s": float(velocity),
+                "density_kg_m3": float(density),
+                "volumetric_flow_m3_s": volume_flow,
+                "mass_flow_kg_s": mass_flow,
+            }
+            expected_units = {
+                "area_m2": "m^2",
+                "velocity_m_s": "m/s",
+                "density_kg_m3": "kg/m^3",
+                "volumetric_flow_m3_s": "m^3/s",
+                "mass_flow_kg_s": "kg/s",
+            }
+
+        elif method == "bernoulli":
+            required = {
+                "pressure1_pa",
+                "velocity1_m_s",
+                "elevation1_m",
+                "velocity2_m_s",
+                "elevation2_m",
+                "density_kg_m3",
+                "gravity_m_s2",
+                "pump_head_m",
+                "turbine_head_m",
+                "head_loss_m",
+            }
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            p1 = parameters["pressure1_pa"]
+            v1 = parameters["velocity1_m_s"]
+            z1 = parameters["elevation1_m"]
+            v2 = parameters["velocity2_m_s"]
+            z2 = parameters["elevation2_m"]
+            density = parameters["density_kg_m3"]
+            gravity = parameters["gravity_m_s2"]
+            pump = parameters["pump_head_m"]
+            turbine = parameters["turbine_head_m"]
+            loss = parameters["head_loss_m"]
+
+            if not all(
+                is_finite_number(value)
+                for value in (p1, z1, z2)
+            ):
+                return _failed_report(
+                    method,
+                    "Pressures and elevations must be finite.",
+                )
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (density, gravity)
+            ):
+                return _failed_report(
+                    method,
+                    "Density and gravity must be finite and positive.",
+                )
+
+            if not all(
+                is_finite_number(value) and value >= 0
+                for value in (v1, v2, pump, turbine, loss)
+            ):
+                return _failed_report(
+                    method,
+                    "Velocities and energy heads must be non-negative.",
+                )
+
+            # Independent extended Bernoulli calculation.
+            head1 = (
+                p1 / (density * gravity)
+                + (v1 * v1) / (2.0 * gravity)
+                + z1
+            )
+            head2 = head1 + pump - turbine - loss
+            pressure_head2 = (
+                head2 - (v2 * v2) / (2.0 * gravity) - z2
+            )
+            p2 = pressure_head2 * density * gravity
+
+            expected = {
+                "pressure1_pa": float(p1),
+                "pressure2_pa": p2,
+                "velocity1_m_s": float(v1),
+                "velocity2_m_s": float(v2),
+                "elevation1_m": float(z1),
+                "elevation2_m": float(z2),
+                "density_kg_m3": float(density),
+                "gravity_m_s2": float(gravity),
+                "pressure_head1_m": p1 / (density * gravity),
+                "pressure_head2_m": pressure_head2,
+                "velocity_head1_m": (v1 * v1) / (2.0 * gravity),
+                "velocity_head2_m": (v2 * v2) / (2.0 * gravity),
+                "pump_head_m": float(pump),
+                "turbine_head_m": float(turbine),
+                "head_loss_m": float(loss),
+                "total_head1_m": head1,
+                "total_head2_m": (
+                    pressure_head2 + (v2 * v2) / (2.0 * gravity) + z2
+                ),
+                "energy_balance_residual_m": (
+                    head1 + pump - turbine - loss
+                    - (
+                        pressure_head2
+                        + (v2 * v2) / (2.0 * gravity)
+                        + z2
+                    )
+                ),
+            }
+            expected_units = {
+                "pressure1_pa": "Pa",
+                "pressure2_pa": "Pa",
+                "velocity1_m_s": "m/s",
+                "velocity2_m_s": "m/s",
+                "elevation1_m": "m",
+                "elevation2_m": "m",
+                "density_kg_m3": "kg/m^3",
+                "gravity_m_s2": "m/s^2",
+                "pressure_head1_m": "m",
+                "pressure_head2_m": "m",
+                "velocity_head1_m": "m",
+                "velocity_head2_m": "m",
+                "pump_head_m": "m",
+                "turbine_head_m": "m",
+                "head_loss_m": "m",
+                "total_head1_m": "m",
+                "total_head2_m": "m",
+                "energy_balance_residual_m": "m",
+            }
+
+        else:
+            return _failed_report(method, f"Unsupported method: {method}.")
+
+        if set(result.quantities) != set(expected):
+            return _failed_report(
+                method,
+                "Reported quantity keys do not match the expected schema.",
+            )
+
+        if result.units != expected_units:
+            return _failed_report(
+                method,
+                "Reported units do not match the expected SI units.",
+            )
+
+        for name, value in expected.items():
+            checks.append(_compare(
+                name,
+                value,
+                result.quantities.get(name),
+                float(tolerance),
+            ))
+
+        return FluidVerificationReport(
+            method=method,
+            passed=bool(checks) and all(check.passed for check in checks),
+            checks=tuple(checks),
+        )
+
+    except (ArithmeticError, OverflowError, TypeError, ValueError) as exc:
+        return _failed_report(
+            method,
+            f"Independent verification failed safely: {exc}",
+        )

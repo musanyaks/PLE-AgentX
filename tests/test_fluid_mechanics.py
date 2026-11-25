@@ -1,0 +1,480 @@
+"""Tests for core fluid mechanics calculations."""
+
+import json
+import unittest
+from dataclasses import asdict
+
+from agent.engineering.fluid_mechanics import (
+    calculate_bernoulli,
+    calculate_continuity,
+    calculate_fluid_properties,
+    calculate_hydrostatic_pressure,
+)
+
+
+class FluidPropertiesTests(unittest.TestCase):
+
+    def test_water_reference_properties(self):
+        result = calculate_fluid_properties(1000)
+
+        self.assertEqual(result.method, "fluid_properties")
+        self.assertAlmostEqual(
+            result.quantities["specific_weight_n_m3"],
+            9806.65,
+        )
+        self.assertAlmostEqual(
+            result.quantities["specific_gravity"],
+            1.0,
+        )
+
+    def test_custom_reference_density(self):
+        result = calculate_fluid_properties(
+            density_kg_m3=800,
+            reference_density_kg_m3=1000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["specific_gravity"],
+            0.8,
+        )
+
+    def test_custom_gravity(self):
+        result = calculate_fluid_properties(
+            density_kg_m3=1000,
+            gravity_m_s2=9.81,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["specific_weight_n_m3"],
+            9810,
+        )
+
+    def test_zero_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_fluid_properties(0)
+
+    def test_negative_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_fluid_properties(-1000)
+
+    def test_invalid_gravity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_fluid_properties(
+                density_kg_m3=1000,
+                gravity_m_s2=0,
+            )
+
+    def test_boolean_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_fluid_properties(True)
+
+    def test_non_finite_density_is_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_fluid_properties(value)
+
+
+class HydrostaticPressureTests(unittest.TestCase):
+
+    def test_one_metre_water_column(self):
+        result = calculate_hydrostatic_pressure(
+            density_kg_m3=1000,
+            depth_m=1,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["pressure_increase_pa"],
+            9806.65,
+        )
+        self.assertAlmostEqual(
+            result.quantities["bottom_gauge_pressure_pa"],
+            9806.65,
+        )
+
+    def test_pressure_scales_with_depth(self):
+        shallow = calculate_hydrostatic_pressure(1000, 1)
+        deep = calculate_hydrostatic_pressure(1000, 2)
+
+        self.assertAlmostEqual(
+            deep.quantities["pressure_increase_pa"],
+            2 * shallow.quantities["pressure_increase_pa"],
+        )
+
+    def test_zero_depth_has_no_pressure_increase(self):
+        result = calculate_hydrostatic_pressure(
+            density_kg_m3=1000,
+            depth_m=0,
+        )
+
+        self.assertEqual(
+            result.quantities["pressure_increase_pa"],
+            0,
+        )
+
+    def test_surface_gauge_pressure_is_included(self):
+        result = calculate_hydrostatic_pressure(
+            density_kg_m3=1000,
+            depth_m=1,
+            surface_gauge_pressure_pa=50000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["bottom_gauge_pressure_pa"],
+            59806.65,
+        )
+
+    def test_negative_surface_gauge_pressure_is_allowed(self):
+        result = calculate_hydrostatic_pressure(
+            density_kg_m3=1000,
+            depth_m=1,
+            surface_gauge_pressure_pa=-20000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["bottom_gauge_pressure_pa"],
+            -10193.35,
+        )
+
+    def test_negative_depth_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_hydrostatic_pressure(1000, -1)
+
+    def test_boolean_depth_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_hydrostatic_pressure(1000, True)
+
+    def test_non_finite_surface_pressure_is_rejected(self):
+        for value in (float("nan"), float("inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_hydrostatic_pressure(
+                        1000,
+                        1,
+                        surface_gauge_pressure_pa=value,
+                    )
+
+    def test_overflowing_pressure_is_rejected(self):
+        with self.assertRaises(ArithmeticError):
+            calculate_hydrostatic_pressure(
+                density_kg_m3=1e308,
+                depth_m=1e308,
+            )
+
+
+class ContinuityTests(unittest.TestCase):
+
+    def test_volumetric_and_mass_flow(self):
+        result = calculate_continuity(
+            area_m2=0.01,
+            velocity_m_s=2,
+            density_kg_m3=1000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["volumetric_flow_m3_s"],
+            0.02,
+        )
+        self.assertAlmostEqual(
+            result.quantities["mass_flow_kg_s"],
+            20,
+        )
+
+    def test_zero_velocity_gives_zero_flow(self):
+        result = calculate_continuity(
+            area_m2=0.01,
+            velocity_m_s=0,
+            density_kg_m3=1000,
+        )
+
+        self.assertEqual(
+            result.quantities["volumetric_flow_m3_s"],
+            0,
+        )
+        self.assertEqual(
+            result.quantities["mass_flow_kg_s"],
+            0,
+        )
+
+    def test_flow_scales_with_area(self):
+        first = calculate_continuity(0.01, 2, 1000)
+        second = calculate_continuity(0.02, 2, 1000)
+
+        self.assertAlmostEqual(
+            second.quantities["volumetric_flow_m3_s"],
+            2 * first.quantities["volumetric_flow_m3_s"],
+        )
+
+    def test_flow_scales_with_velocity(self):
+        first = calculate_continuity(0.01, 2, 1000)
+        second = calculate_continuity(0.01, 4, 1000)
+
+        self.assertAlmostEqual(
+            second.quantities["volumetric_flow_m3_s"],
+            2 * first.quantities["volumetric_flow_m3_s"],
+        )
+
+    def test_zero_area_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_continuity(0, 2, 1000)
+
+    def test_negative_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_continuity(0.01, -2, 1000)
+
+    def test_boolean_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_continuity(0.01, True, 1000)
+
+    def test_non_finite_velocity_is_rejected(self):
+        for value in (float("nan"), float("inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_continuity(0.01, value, 1000)
+
+
+class BernoulliTests(unittest.TestCase):
+
+    def test_equal_sections_produce_equal_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=0,
+            density_kg_m3=1000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            100000,
+        )
+
+    def test_velocity_increase_reduces_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=4,
+            elevation2_m=0,
+            density_kg_m3=1000,
+        )
+
+        self.assertLess(
+            result.quantities["pressure2_pa"],
+            100000,
+        )
+
+    def test_elevation_increase_reduces_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=5,
+            density_kg_m3=1000,
+        )
+
+        expected = 100000 - 1000 * 9.80665 * 5
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            expected,
+        )
+
+    def test_pump_head_increases_downstream_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=0,
+            density_kg_m3=1000,
+            pump_head_m=10,
+        )
+
+        expected = 100000 + 1000 * 9.80665 * 10
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            expected,
+        )
+
+    def test_turbine_head_reduces_downstream_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=200000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=0,
+            density_kg_m3=1000,
+            turbine_head_m=5,
+        )
+
+        expected = 200000 - 1000 * 9.80665 * 5
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            expected,
+        )
+
+    def test_head_loss_reduces_downstream_pressure(self):
+        result = calculate_bernoulli(
+            pressure1_pa=200000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=0,
+            density_kg_m3=1000,
+            head_loss_m=3,
+        )
+
+        expected = 200000 - 1000 * 9.80665 * 3
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            expected,
+        )
+
+    def test_combined_pump_turbine_and_loss_balance(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=3,
+            elevation2_m=2,
+            density_kg_m3=1000,
+            pump_head_m=8,
+            turbine_head_m=2,
+            head_loss_m=1,
+        )
+
+        q = result.quantities
+        expected_head2 = (
+            q["total_head1_m"] + 8 - 2 - 1
+        )
+
+        self.assertAlmostEqual(q["total_head2_m"], expected_head2)
+        self.assertAlmostEqual(
+            q["energy_balance_residual_m"],
+            0,
+            places=12,
+        )
+
+    def test_negative_elevation_is_allowed(self):
+        result = calculate_bernoulli(
+            pressure1_pa=100000,
+            velocity1_m_s=2,
+            elevation1_m=-10,
+            velocity2_m_s=2,
+            elevation2_m=-10,
+            density_kg_m3=1000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            100000,
+        )
+
+    def test_negative_pressure_is_allowed(self):
+        result = calculate_bernoulli(
+            pressure1_pa=-1000,
+            velocity1_m_s=2,
+            elevation1_m=0,
+            velocity2_m_s=2,
+            elevation2_m=0,
+            density_kg_m3=1000,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["pressure2_pa"],
+            -1000,
+        )
+
+    def test_negative_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_bernoulli(
+                100000, -2, 0, 2, 0, 1000
+            )
+
+    def test_negative_head_loss_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_bernoulli(
+                100000, 2, 0, 2, 0, 1000,
+                head_loss_m=-1,
+            )
+
+    def test_boolean_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_bernoulli(
+                100000, 2, 0, 2, 0, True
+            )
+
+    def test_non_finite_elevation_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_bernoulli(
+                100000, 2, float("nan"), 2, 0, 1000
+            )
+
+    def test_missing_required_argument_is_rejected(self):
+        with self.assertRaises(TypeError):
+            calculate_bernoulli(
+                pressure1_pa=100000,
+                velocity1_m_s=2,
+                elevation1_m=0,
+                velocity2_m_s=2,
+                elevation2_m=0,
+            )
+
+
+class FluidResultIntegrityTests(unittest.TestCase):
+
+    def test_all_results_are_json_serializable(self):
+        results = [
+            calculate_fluid_properties(1000),
+            calculate_hydrostatic_pressure(1000, 2),
+            calculate_continuity(0.01, 2, 1000),
+            calculate_bernoulli(
+                100000, 2, 0, 2, 0, 1000
+            ),
+        ]
+
+        for result in results:
+            with self.subTest(method=result.method):
+                encoded = json.dumps(
+                    asdict(result),
+                    allow_nan=False,
+                )
+                self.assertIsInstance(encoded, str)
+
+    def test_result_assumptions_are_documented(self):
+        results = [
+            calculate_fluid_properties(1000),
+            calculate_hydrostatic_pressure(1000, 2),
+            calculate_continuity(0.01, 2, 1000),
+            calculate_bernoulli(
+                100000, 2, 0, 2, 0, 1000
+            ),
+        ]
+
+        for result in results:
+            with self.subTest(method=result.method):
+                self.assertTrue(result.assumptions)
+                self.assertTrue(
+                    all(isinstance(item, str) for item in result.assumptions)
+                )
+
+    def test_overflowing_bernoulli_velocity_is_not_silent(self):
+        with self.assertRaises((ArithmeticError, OverflowError)):
+            calculate_bernoulli(
+                pressure1_pa=100000,
+                velocity1_m_s=1e308,
+                elevation1_m=0,
+                velocity2_m_s=2,
+                elevation2_m=0,
+                density_kg_m3=1000,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

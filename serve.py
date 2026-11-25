@@ -52,6 +52,7 @@ from agent.engineering.structural_design import design_rectangular_beam
 from agent.engineering.civil_workflow import calculate_civil_quantity
 from agent.engineering.electrical_workflow import calculate_electrical_quantity
 from agent.engineering.mechanical_workflow import calculate_mechanical_quantity
+from agent.engineering.fluid_workflow import calculate_fluid_quantity
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -465,6 +466,40 @@ TOOLS = [
         parameters={
             "type": "object",
             "description": "Method-specific mechanical inputs in SI units.",
+            "additionalProperties": {"type": "number"},
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; maximum 0.01.",
+        },
+    ),
+    tool(
+        "calculate_fluid_quantity",
+        "Calculate and independently verify basic fluid mechanics quantities. "
+        "Methods: fluid_properties, hydrostatic_pressure, continuity, "
+        "bernoulli. Use SI units: density kg/m^3, pressure Pa, area m^2, "
+        "velocity m/s, depth and head m, flow m^3/s or kg/s. Hydrostatic "
+        "pressure is gauge pressure; surface_gauge_pressure_pa may be signed. "
+        "Bernoulli pressures are gauge pressures at a common reference, "
+        "elevations may be signed, and velocities are non-negative speeds. "
+        "Bernoulli uses the extended head equation: pump head adds energy, "
+        "while turbine head and head loss subtract energy. Gravity defaults "
+        "to 9.80665 m/s^2. These calculations assume the stated idealized "
+        "models and do not perform pipe-network design, transient flow "
+        "analysis, cavitation analysis, or hydraulic code compliance.",
+        ["method", "parameters"],
+        method={
+            "type": "string",
+            "enum": [
+                "fluid_properties",
+                "hydrostatic_pressure",
+                "continuity",
+                "bernoulli",
+            ],
+        },
+        parameters={
+            "type": "object",
+            "description": "Method-specific fluid inputs in SI units.",
             "additionalProperties": {"type": "number"},
         },
         tolerance={
@@ -1792,6 +1827,7 @@ class Agent:
           "calculate_civil_quantity": self.calculate_civil_quantity,
           "calculate_electrical_quantity": self.calculate_electrical_quantity,
           "calculate_mechanical_quantity": self.calculate_mechanical_quantity,
+          "calculate_fluid_quantity": self.calculate_fluid_quantity,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -2050,6 +2086,24 @@ class Agent:
       )
 
     report = calculate_mechanical_quantity(
+        method=method,
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def calculate_fluid_quantity(self, **args: Any) -> str:
+    """Calculate and independently verify a fluid mechanics quantity."""
+    method = args.pop("method", None)
+    parameters = args.pop("parameters", None)
+    tolerance = args.pop("tolerance", 1e-8)
+
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_fluid_quantity(
         method=method,
         parameters=parameters,
         tolerance=tolerance,

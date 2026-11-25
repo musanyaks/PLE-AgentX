@@ -541,6 +541,144 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             1,
         )
 
+    async def test_fluid_properties_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "fluid_properties",
+                "parameters": {"density_kg_m3": 1000.0},
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["specific_weight_n_m3"],
+            9806.65,
+        )
+
+    async def test_hydrostatic_pressure_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "hydrostatic_pressure",
+                "parameters": {
+                    "density_kg_m3": 1000.0,
+                    "depth_m": 1.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["bottom_gauge_pressure_pa"],
+            9806.65,
+        )
+
+    async def test_continuity_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "continuity",
+                "parameters": {
+                    "area_m2": 0.01,
+                    "velocity_m_s": 2.0,
+                    "density_kg_m3": 1000.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["volumetric_flow_m3_s"],
+            0.02,
+        )
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["mass_flow_kg_s"],
+            20.0,
+        )
+
+    async def test_bernoulli_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "bernoulli",
+                "parameters": {
+                    "pressure1_pa": 100000.0,
+                    "velocity1_m_s": 2.0,
+                    "elevation1_m": 0.0,
+                    "velocity2_m_s": 2.0,
+                    "elevation2_m": 0.0,
+                    "density_kg_m3": 1000.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["pressure2_pa"],
+            100000.0,
+        )
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["energy_balance_residual_m"],
+            0.0,
+        )
+
+    async def test_fluid_tool_rejects_invalid_input(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "hydrostatic_pressure",
+                "parameters": {
+                    "density_kg_m3": 1000.0,
+                    "depth_m": -1.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_fluid_tool_rejects_unexpected_top_level_arguments(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "fluid_properties",
+                "parameters": {"density_kg_m3": 1000.0},
+                "unexpected": 1,
+            },
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_fluid_tool_schema_declares_four_methods(self):
+        matches = [
+            item["function"]
+            for item in serve.TOOLS
+            if item["function"]["name"] == "calculate_fluid_quantity"
+        ]
+        self.assertEqual(len(matches), 1)
+        schema = matches[0]["parameters"]
+        self.assertEqual(schema["required"], ["method", "parameters"])
+        self.assertEqual(
+            schema["properties"]["method"]["enum"],
+            [
+                "fluid_properties",
+                "hydrostatic_pressure",
+                "continuity",
+                "bernoulli",
+            ],
+        )
+
+    async def test_fluid_tool_registered_once(self):
+        names = [
+            item["function"]["name"]
+            for item in serve.TOOLS
+        ]
+        self.assertEqual(names.count("calculate_fluid_quantity"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
