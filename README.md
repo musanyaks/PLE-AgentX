@@ -1,262 +1,566 @@
-# PLE-AgentX — Physical Engineering Agent
+# PLE-AgentX
 
-**PLE-AgentX** is an engineering-focused AI agent developed for the Physical Engineering's Last Exam (PLE). It extends the official PLE custom harness with engineering-domain classification, reusable engineering calculations, input validation, unit conversion, and independent verification.
+### An AI-Powered Physical Engineering Agent
 
-The project aims to develop a reliable engineering agent capable of interpreting engineering tasks, performing calculations, validating assumptions, and producing technically defensible results.
+<p align="center">
+  <strong>Engineering Intelligence | Computational Workflows | Independent Verification</strong>
+</p>
 
-> **Development status:** Engineering foundation and beam-analysis quality-control workflow implemented. Full competition evaluation and broader engineering-domain integration remain in progress.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/Engineering-4%20Disciplines-orange" alt="Four engineering disciplines">
+  <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent verification">
+  <img src="https://img.shields.io/badge/Tests-341%20Passing-brightgreen" alt="341 passing tests">
+  <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active development">
+</p>
 
-## 1. Project objectives
+PLE-AgentX is an engineering-focused AI agent developed for Google's **Physical Engineering's Last Exam (PLE)**.
 
-- Build an AI agent that can solve diverse physical engineering tasks.
-- Classify engineering problems by discipline.
-- Provide reusable and validated engineering calculation modules.
-- Apply independent verification to engineering results.
-- Integrate engineering workflows with the official PLE harness.
-- Improve reliability through automated testing and quality control.
+It extends the official PLE custom harness with engineering-domain classification, reusable calculation modules, structured input validation, unit conversion, independent verification, and tool-driven engineering workflows.
 
-## 2. Architecture
+The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
+
+> **Development status:** Structural, civil, electrical, and mechanical calculation foundations are implemented and integrated into the agent. Broader engineering capabilities and official competition evaluation remain in progress.
+
+---
+
+## Contents
+
+- [Project Overview](#project-overview)
+- [Core Capabilities](#core-capabilities)
+- [System Architecture](#system-architecture)
+- [Engineering Modules](#engineering-modules)
+- [Verification and Quality Control](#verification-and-quality-control)
+- [Technology Stack](#technology-stack)
+- [Repository Structure](#repository-structure)
+- [Getting Started](#getting-started)
+- [Testing and Validation](#testing-and-validation)
+- [Development Status](#development-status)
+- [Roadmap](#roadmap)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [Project Vision](#project-vision)
+
+---
+
+## Project Overview
+
+PLE-AgentX combines AI-based task interpretation with dedicated engineering calculation tools.
+
+The system is designed to:
+
+1. Interpret physical engineering tasks.
+2. Identify relevant engineering disciplines.
+3. Select and execute supported calculation workflows.
+4. Validate inputs and engineering parameters.
+5. Independently verify calculated results.
+6. Return structured results to the agent for its final response.
+
+The engineering classifier provides domain guidance. It does not prevent the agent from identifying additional disciplines when inspecting a task.
+
+## Core Capabilities
+
+| Capability | Description |
+|---|---|
+| Engineering classification | Identifies structural, civil, electrical, and mechanical tasks |
+| Unit conversion | Converts supported engineering units |
+| Input validation | Checks parameter types, ranges, and numerical validity |
+| Engineering calculations | Executes deterministic calculation methods |
+| Independent verification | Recalculates and checks supported results |
+| Quality control | Controls whether a workflow can report PASS |
+| Agent integration | Exposes engineering calculations through agent tools |
+| Automated testing | Tests calculation, verification, and integration behaviour |
+
+## System Architecture
+
+PLE-AgentX separates task orchestration, engineering computation, and independent verification.
+
+```text
+                 PLE TASK ENVIRONMENT
+                          |
+                          v
+                OFFICIAL PLE HARNESS
+                          |
+                          v
+                 AGENT ORCHESTRATOR
+                          |
+                          v
+                ENGINEERING CLASSIFIER
+                          |
+          +---------------+---------------+---------------+
+          |               |               |               |
+          v               v               v               v
+      STRUCTURAL        CIVIL         ELECTRICAL       MECHANICAL
+      WORKFLOWS       WORKFLOWS       WORKFLOWS        WORKFLOWS
+          |               |               |               |
+          +---------------+---------------+---------------+
+                                          |
+                                          v
+                                 INPUT VALIDATION
+                                          |
+                                          v
+                                ENGINEERING CALCULATORS
+                                          |
+                                          v
+                              INDEPENDENT VERIFICATION
+                                          |
+                                          v
+                                QUALITY-CONTROL REPORT
+                                          |
+                                          v
+                                    AGENT RESPONSE
+```
+
+### Architectural layers
+
+- **Orchestration:** Uses the PLE communication interface and tool-calling loop to interpret tasks and execute available tools.
+- **Classification:** Identifies likely engineering domains and supplies relevant guidance to the agent.
+- **Calculation:** Implements deterministic engineering equations in dedicated Python modules.
+- **Validation:** Checks input types, parameter constraints, and numerical validity.
+- **Verification:** Independently recalculates supported results.
+- **Quality control:** Combines validation, calculation, and verification into structured reports.
+
+---
+
+## Engineering Modules
+
+### 1. Structural Engineering
+
+Implemented modules:
+
+- `agent/engineering/beam.py`
+- `agent/engineering/beam_workflow.py`
+- `agent/engineering/structural_design.py`
+- `agent/verification/beam_checks.py`
+- `agent/verification/structural_checks.py`
+
+**Simply supported beam analysis**
+
+The solver analyses a simply supported prismatic beam subjected to a uniformly distributed load across its full span.
+
+Calculated quantities:
+
+- Left and right support reactions
+- Maximum shear force
+- Maximum bending moment
+- Maximum elastic deflection
+
+The model uses linear-elastic material behaviour, small deflections, constant flexural rigidity, and SI units.
+
+**Rectangular beam design checks**
+
+The structural design module calculates:
+
+- Cross-sectional area
+- Second moment of area
+- Section modulus
+- Bending stress
+- Approximate maximum rectangular-section shear stress
+- Bending utilization
+- Shear utilization
+- Optional deflection utilization
+
+The module compares calculated stresses against user-supplied allowable values. It does not claim structural-code compliance.
+
+### 2. Civil Engineering
+
+Implemented modules:
+
+- `agent/engineering/civil_quantities.py`
+- `agent/engineering/civil_workflow.py`
+- `agent/verification/civil_checks.py`
+
+Five supported quantity calculations:
+
+1. Rectangular concrete volume
+2. Cylindrical concrete volume
+3. Rectangular excavation volume
+4. Rectangular beam formwork area
+5. Reinforcement bar mass
+
+The reinforcement calculation supports a default steel density of 7,850 kg/m³ or a user-supplied density.
+
+The workflows validate inputs and independently recalculate quantities before returning a passing verification status.
+
+### 3. Electrical Engineering
+
+Implemented modules:
+
+- `agent/engineering/electrical.py`
+- `agent/engineering/electrical_workflow.py`
+- `agent/verification/electrical_checks.py`
+
+**DC circuits**
+
+- Ohm's law
+- Current
+- Electrical power
+
+**Single-phase AC**
+
+- Apparent power
+- Real power
+- Reactive power
+
+**Balanced three-phase AC**
+
+- Apparent power
+- Real power
+- Reactive power
+
+AC calculations use RMS voltage and current and documented power-factor assumptions.
+
+The initial implementation does not provide cable sizing, protection coordination, fault analysis, or electrical-code compliance.
+
+### 4. Mechanical Engineering
+
+Implemented modules:
+
+- `agent/engineering/mechanical.py`
+- `agent/engineering/mechanical_workflow.py`
+- `agent/verification/mechanical_checks.py`
+
+Six supported calculation methods:
+
+| Method | Calculation |
+|---|---|
+| Newton's second law | Force from mass and acceleration |
+| Work done | Work from constant force and parallel displacement |
+| Kinetic energy | Translational kinetic energy |
+| Gravitational potential energy | Potential energy using mass, height, and gravity |
+| Rotational torque | Torque from perpendicular force and moment arm |
+| Rotational power | Power from torque and angular velocity |
+
+The methods document their physical assumptions and use SI units.
+
+The initial mechanical module does not implement fatigue design, bearing selection, pressure-vessel design, or machine-code compliance.
+
+---
+
+## Verification and Quality Control
+
+Independent verification is a core architectural feature of PLE-AgentX.
+
+The calculation and verification layers are separate modules. The verifier independently recalculates expected quantities and checks them against calculation outputs.
+
+### Workflow
+
+```text
+       ENGINEERING INPUT
+               |
+               v
+       PARAMETER VALIDATION
+               |
+          +----+----+
+          |         |
+       INVALID    VALID
+          |         |
+          v         v
+       REJECTED  CALCULATION
+                    |
+                    v
+             INDEPENDENT CHECKS
+                    |
+              +-----+-----+
+              |           |
+            PASS         FAIL
+              |           |
+              v           v
+         VERIFIED      FAILED
+           RESULT       RESULT
+```
+
+### Quality-control principles
+
+- Reject invalid or unsupported input values.
+- Check numerical finiteness.
+- Enforce method-specific parameter requirements.
+- Recalculate results independently.
+- Compare expected and reported values using explicit tolerances.
+- Prevent failed verification from being reported as a passing result.
+- Preserve assumptions and verification details in structured reports.
+
+A `PASS` status means the implemented checks succeeded for the supplied inputs and model assumptions. It is not a certification of engineering safety or regulatory compliance.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python 3.12 | Engineering calculations and agent implementation |
+| uv | Python environment and dependency management |
+| Docker | Containerized execution |
+| Ubuntu / WSL2 | Development environment |
+| Git and GitHub | Version control and collaboration |
+| OpenAI-compatible API | Model communication interface |
+| PLE Taskbridge | Competition task communication |
+| Python unittest | Automated regression testing |
+
+## Repository Structure
 
 ```text
 PLE-AgentX/
 │
 ├── agent/
+│   ├── __init__.py
 │   ├── classifier.py
 │   ├── domains/
+│   │   └── __init__.py
 │   ├── engineering/
+│   │   ├── __init__.py
 │   │   ├── units.py
 │   │   ├── validation.py
 │   │   ├── beam.py
-│   │   └── beam_workflow.py
+│   │   ├── beam_workflow.py
+│   │   ├── structural_design.py
+│   │   ├── civil_quantities.py
+│   │   ├── civil_workflow.py
+│   │   ├── electrical.py
+│   │   ├── electrical_workflow.py
+│   │   ├── mechanical.py
+│   │   └── mechanical_workflow.py
+│   │
 │   └── verification/
-│       └── beam_checks.py
+│       ├── __init__.py
+│       ├── beam_checks.py
+│       ├── structural_checks.py
+│       ├── civil_checks.py
+│       ├── electrical_checks.py
+│       └── mechanical_checks.py
 │
-├── config/
-├── docs/
 ├── tests/
-│   ├── test_classifier.py
-│   ├── test_units.py
-│   ├── test_validation.py
+│   ├── test_agent_loop.py
 │   ├── test_beam.py
 │   ├── test_beam_verification.py
-│   └── test_beam_workflow.py
+│   ├── test_beam_workflow.py
+│   ├── test_civil_quantities.py
+│   ├── test_civil_verification.py
+│   ├── test_civil_workflow.py
+│   ├── test_classifier.py
+│   ├── test_electrical.py
+│   ├── test_electrical_verification.py
+│   ├── test_electrical_workflow.py
+│   ├── test_engineering_tools.py
+│   ├── test_mechanical.py
+│   ├── test_mechanical_verification.py
+│   ├── test_mechanical_workflow.py
+│   ├── test_orchestration.py
+│   ├── test_structural_design.py
+│   ├── test_structural_verification.py
+│   ├── test_units.py
+│   └── test_validation.py
 │
 ├── requirements.txt
 ├── serve.py
 ├── taskbridge.py
 ├── submission.yaml
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
-## 3. Implemented components
+## Getting Started
 
-### 3.1 Engineering task classifier
+### Prerequisites
 
-The classifier identifies engineering disciplines from task instructions:
+- Python 3.12
+- uv
+- Git
+- Docker Desktop with WSL2 integration for containerized execution
 
-- Structural engineering
-- Civil engineering
-- Electrical engineering
-- Mechanical engineering
-- Multi-discipline engineering
-
-Classification provides additional domain guidance to the agent. It does not restrict the agent from identifying other disciplines when inspecting a task.
-
-### 3.2 Engineering unit conversion
-
-The unit conversion module supports conversions across several engineering dimensions:
-
-- Length
-- Area
-- Volume
-- Mass
-- Time
-- Force
-- Pressure and stress
-- Energy
-- Power
-- Temperature
-
-Conversions validate unit compatibility and reject invalid numerical inputs.
-
-### 3.3 Engineering parameter validation
-
-The validation framework checks:
-
-- Missing and null parameters
-- Invalid numerical values
-- Boolean values supplied as numbers
-- Infinite and non-finite values
-- Minimum and maximum constraints
-- Allowed values
-- Unsupported units
-- Unexpected parameters when strict validation is enabled
-
-### 3.4 Structural engineering: beam analysis
-
-The initial structural engineering calculation module implements a simply supported beam subjected to a uniformly distributed load across its full span.
-
-It calculates:
-
-- Left support reaction
-- Right support reaction
-- Maximum shear force
-- Maximum bending moment
-- Maximum deflection
-
-The calculation uses SI units and the linear-elastic Euler–Bernoulli beam model.
-
-### 3.5 Independent engineering verification
-
-The verification module independently checks calculated beam results, including:
-
-- Vertical equilibrium
-- Moment equilibrium
-- Support reactions
-- Maximum shear
-- Maximum bending moment
-- Maximum deflection
-
-### 3.6 Beam quality-control workflow
-
-The integrated workflow combines:
-
-1. Input validation
-2. Physical parameter checks
-3. Beam calculation
-4. Independent verification
-5. Quality-control status reporting
-
-A result receives `PASS` only when the independent verification succeeds. Invalid inputs are rejected, while calculation or verification failures are reported separately.
-
-## 4. Technology stack
-
-| Technology | Purpose |
-|---|---|
-| Python 3.12 | Core development |
-| uv | Python environment and dependency management |
-| Docker | Containerized execution |
-| WSL2 / Ubuntu | Linux development environment |
-| Git | Version control |
-| OpenAI-compatible API | Model communication |
-| PLE Taskbridge | Competition task communication |
-| Python unittest | Automated testing |
-
-## 5. Installation
-
-Clone the project:
+### 1. Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/musanyaks/PLE-AgentX.git
 cd PLE-AgentX
 ```
 
-Create a virtual environment:
+### 2. Create a virtual environment
 
 ```bash
 uv venv --python 3.12
 ```
 
-Install dependencies:
+### 3. Install dependencies
 
 ```bash
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
 
-## 6. Running tests
-
-Run the complete test suite:
+### 4. Run the test suite
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Compile the project modules:
+### 5. Compile the project
 
 ```bash
-python3 -m compileall -q agent tests
+.venv/bin/python -m compileall -q agent tests serve.py
 ```
 
-Check Git whitespace errors:
+### Competition execution
+
+The project retains the official PLE harness entry point and submission configuration.
+
+Competition execution requires the appropriate authorized model endpoint and evaluation configuration. A successful local unit-test run does not by itself demonstrate successful competition execution.
+
+## Testing and Validation
+
+PLE-AgentX uses Python's built-in `unittest` framework.
+
+The automated tests cover:
+
+- Engineering-domain classification
+- Unit conversion
+- Input validation
+- Structural calculations and verification
+- Civil quantity calculations and verification
+- Electrical calculations and verification
+- Mechanical calculations and verification
+- Engineering workflow behaviour
+- Agent tool registration and execution
+- Orchestration behaviour
+
+### Latest regression result
+
+```text
+Ran 341 tests
+OK
+```
+
+Recorded during the 25 November 2026 development session.
+
+Additional checks:
 
 ```bash
+.venv/bin/python -m compileall -q agent tests serve.py
 git diff --check
+git diff --cached --check
 ```
 
-## 7. Current development status
+Test results establish the behaviour covered by the automated suite. They are not proof of correctness for every engineering scenario or a substitute for professional engineering review.
+
+## Development Status
 
 | Component | Status |
 |---|---|
-| Project foundation | Implemented |
-| Engineering classifier | Implemented |
-| Unit conversion | Implemented |
-| Parameter validation | Implemented |
-| Simply supported beam solver | Implemented |
-| Independent beam verification | Implemented |
-| Beam quality-control workflow | Implemented |
-| Automated unit tests | Implemented |
-| Full PLE task evaluation | Pending |
-| Expanded engineering solvers | Planned |
-| Production-level engineering validation | Pending |
+| PLE custom harness foundation | Integrated |
+| Engineering task classifier | Implemented |
+| Unit conversion framework | Implemented |
+| Shared input validation | Implemented |
+| Structural beam analysis | Implemented |
+| Rectangular beam design checks | Implemented |
+| Structural independent verification | Implemented |
+| Civil quantity calculations | Implemented |
+| Civil independent verification | Implemented |
+| Electrical calculations | Implemented |
+| Electrical independent verification | Implemented |
+| Mechanical calculations | Implemented |
+| Mechanical independent verification | Implemented |
+| Engineering tool integration | Implemented |
+| Automated regression tests | 341 passing |
+| Full official PLE evaluation | Not yet completed |
+| Competition performance benchmarking | Pending |
 
-The current automated test suite contains 70 passing tests. This confirms the tested software behaviours, not the correctness of every possible engineering scenario.
-
-## 8. Development roadmap
+## Roadmap
 
 ### Phase 1 — Engineering foundation
-- Establish the project architecture.
-- Implement engineering classification.
-- Build unit conversion and validation.
-- Develop structural beam calculations.
-- Implement independent verification.
 
-### Phase 2 — Engineering domain expansion
-- Structural analysis
-- Civil engineering calculations
-- Mechanical engineering calculations
-- Electrical engineering calculations
-- Engineering material properties
-- Additional numerical methods
+- [x] Establish the PLE custom harness project.
+- [x] Implement engineering task classification.
+- [x] Implement unit conversion.
+- [x] Implement shared parameter validation.
+- [x] Build structural beam analysis.
+- [x] Add independent verification.
 
-### Phase 3 — Agent intelligence
-- Improve task interpretation.
-- Develop specialist engineering workflows.
-- Integrate calculation tools with model reasoning.
-- Improve tool selection and execution reliability.
+### Phase 2 — Multi-discipline engineering
 
-### Phase 4 — Verification and evaluation
-- Expand independent verification.
-- Add engineering benchmark tests.
-- Evaluate against selected PLE tasks.
-- Measure accuracy, reliability and task completion.
-- Improve performance based on documented failures.
+- [x] Structural calculation workflows.
+- [x] Civil quantity workflows.
+- [x] Electrical calculation workflows.
+- [x] Mechanical calculation workflows.
+- [x] Integrate calculation tools into the agent.
+- [x] Add regression and verification tests.
 
-### Phase 5 — Competition readiness
-- Validate submission configuration.
-- Build and test the Docker image.
-- Configure the authorized model endpoint.
-- Run selected public evaluation tasks.
-- Review failures and improve the agent.
-- Prepare the final competition submission.
+### Phase 3 — Engineering capability expansion
 
-## 9. Engineering reliability principles
+- [ ] Fluid mechanics.
+- [ ] Thermodynamics and heat transfer.
+- [ ] HVAC engineering.
+- [ ] Pump and piping calculations.
+- [ ] Expanded structural analysis.
+- [ ] Engineering materials and properties.
+- [ ] Additional numerical methods.
 
-PLE-AgentX follows these development principles:
+### Phase 4 — Agent intelligence and reliability
 
-- Validate inputs before performing calculations.
-- Use explicit units and documented assumptions.
-- Reject unsupported or invalid numerical inputs.
-- Separate calculation from independent verification.
-- Never report an unverified result as verified.
-- Preserve the official PLE communication protocol.
-- Avoid task-specific hardcoding and unsupported assumptions.
-- Maintain automated regression tests.
+- [ ] Improve task interpretation and decomposition.
+- [ ] Expand multi-discipline orchestration.
+- [ ] Improve engineering method selection.
+- [ ] Expand independent verification coverage.
+- [ ] Improve structured engineering deliverables.
+- [ ] Benchmark tool selection and execution reliability.
 
-## 10. Project vision
+### Phase 5 — Competition evaluation
 
-PLE-AgentX aims to become a reliable, modular engineering AI agent capable of interpreting complex physical engineering problems, selecting appropriate analytical methods, executing calculations, verifying results, and producing technically defensible deliverables.
+- [ ] Validate the complete submission configuration.
+- [ ] Configure the authorized model endpoint.
+- [ ] Build and validate the submission container.
+- [ ] Run selected public PLE evaluation tasks.
+- [ ] Analyze failures and improve the agent.
+- [ ] Complete broader evaluation before final submission.
+
+## Limitations
+
+PLE-AgentX is an active engineering software project.
+
+Its current calculation library covers selected analytical methods and simplified engineering models. It does not yet provide comprehensive engineering design across all disciplines.
+
+In particular:
+
+- Independent verification is limited to implemented calculation methods.
+- Verification does not prove that the selected physical model is appropriate for every real-world situation.
+- User-supplied allowable stresses and design assumptions are not a substitute for applicable engineering codes.
+- Code compliance, professional certification, and construction approval are not claimed.
+- Full competition performance has not yet been established.
+
+Engineering outputs should be reviewed against actual project requirements, applicable standards, and qualified professional judgement.
+
+## Contributing
+
+Contributions are welcome in engineering calculations, numerical methods, verification, testing, documentation, and agent reliability.
+
+Suggested contribution workflow:
+
+1. Create a focused feature branch.
+2. Implement a clearly scoped engineering capability.
+3. Document equations, units, and assumptions.
+4. Add independent verification.
+5. Add positive, negative, and boundary-condition tests.
+6. Run the complete regression suite.
+7. Review the changes before submitting a pull request.
+
+A new calculation should not be considered complete merely because its calculation function returns a numerical result. Validation, verification, assumptions, and tests are part of the implementation.
+
+## Project Vision
+
+The long-term vision is to develop PLE-AgentX into a modular, reliable engineering AI agent that can:
+
+- Interpret complex physical engineering tasks.
+- Decompose problems into appropriate engineering workflows.
+- Select suitable analytical methods.
+- Execute deterministic calculations.
+- Independently verify supported results.
+- Communicate assumptions and limitations.
+- Produce structured, technically defensible engineering deliverables.
+
+The objective is not simply to make an AI agent that can calculate.
+
+It is to build an AI engineering system whose calculations can be inspected, tested, challenged, and verified.
+
+---
 
 **Project:** PLE-AgentX
 **Focus:** AI-powered physical engineering problem solving
 **Language:** Python
-**Evaluation:** Physical Engineering's Last Exam (PLE)
+**Competition:** Google's Physical Engineering's Last Exam (PLE)
+**Repository:** https://github.com/musanyaks/PLE-AgentX
