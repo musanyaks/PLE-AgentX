@@ -266,6 +266,79 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["status"], "REJECTED")
         self.assertFalse(data["validation"]["valid"])
 
+    async def test_civil_quantity_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_civil_quantity",
+            {
+                "method": "rectangular_prism",
+                "parameters": {
+                    "length_m": 5.0,
+                    "width_m": 0.3,
+                    "depth_m": 0.2,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertAlmostEqual(data["result"]["quantity"], 0.3)
+        self.assertEqual(data["result"]["unit"], "m3")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertTrue(
+            all(check["passed"] for check in data["verification"]["checks"])
+        )
+
+    async def test_civil_reinforcement_tool_accepts_custom_density(self):
+        result = await self.call_tool(
+            "calculate_civil_quantity",
+            {
+                "method": "circular_bar_theoretical_mass",
+                "parameters": {
+                    "diameter_m": 0.016,
+                    "length_m": 12.0,
+                    "steel_density_kg_m3": 8000.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertEqual(data["result"]["unit"], "kg")
+        self.assertTrue(data["verification"]["passed"])
+
+    async def test_civil_invalid_quantity_is_rejected(self):
+        result = await self.call_tool(
+            "calculate_civil_quantity",
+            {
+                "method": "rectangular_prism",
+                "parameters": {
+                    "length_m": 5.0,
+                    "width_m": 0.3,
+                    "depth_m": 0.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_civil_unknown_method_is_rejected(self):
+        result = await self.call_tool(
+            "calculate_civil_quantity",
+            {"method": "not_a_civil_method", "parameters": {}},
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+
+    async def test_civil_tool_schema_declares_supported_methods(self):
+        matches = [
+            item["function"]
+            for item in serve.TOOLS
+            if item["function"]["name"] == "calculate_civil_quantity"
+        ]
+        self.assertEqual(len(matches), 1)
+        schema = matches[0]["parameters"]
+        self.assertEqual(schema["required"], ["method", "parameters"])
+        self.assertEqual(len(schema["properties"]["method"]["enum"]), 5)
+
     async def test_structural_design_tool_registered_once(self):
         names = [
             item["function"]["name"]
@@ -284,6 +357,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             "validate_engineering_parameters",
             "analyze_simply_supported_beam",
             "design_rectangular_beam",
+            "calculate_civil_quantity",
         ):
             with self.subTest(tool=name):
                 self.assertEqual(names.count(name), 1)

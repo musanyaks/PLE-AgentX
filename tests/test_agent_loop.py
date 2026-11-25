@@ -238,6 +238,107 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    async def test_civil_quantity_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Calculate the concrete volume for a rectangular slab."
+        )
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity",
+            {
+                "method": "rectangular_prism",
+                "parameters": {
+                    "length_m": 5.0,
+                    "width_m": 0.3,
+                    "depth_m": 0.2,
+                },
+            },
+            "call_civil_quantity_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The rectangular slab requires 0.3 cubic metres of concrete. "
+            "The quantity passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        messages_seen_by_final_call = None
+        completion_count = 0
+
+        async def simulated_complete(**kwargs):
+            nonlocal completion_count, messages_seen_by_final_call
+
+            completion_count += 1
+
+            if completion_count == 1:
+                return tool_reply
+
+            messages_seen_by_final_call = [
+                dict(message) for message in agent.messages
+            ]
+            return final_reply
+
+        agent.complete = AsyncMock(side_effect=simulated_complete)
+
+        result = await agent.run()
+
+        self.assertEqual(completion_count, 2)
+
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_civil_quantity_1",
+        )
+
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "PASS")
+        self.assertAlmostEqual(tool_result["result"]["quantity"], 0.3)
+        self.assertEqual(tool_result["result"]["unit"], "m3")
+        self.assertTrue(tool_result["verification"]["passed"])
+        self.assertTrue(
+            all(
+                check["passed"]
+                for check in tool_result["verification"]["checks"]
+            )
+        )
+
+        self.assertIsNotNone(messages_seen_by_final_call)
+
+        final_tool_messages = [
+            message
+            for message in messages_seen_by_final_call
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(final_tool_messages), 1)
+
+        final_tool_result = json.loads(
+            final_tool_messages[0]["content"]
+        )
+        self.assertEqual(final_tool_result["status"], "PASS")
+        self.assertTrue(final_tool_result["verification"]["passed"])
+
+        self.assertEqual(
+            result,
+            "The rectangular slab requires 0.3 cubic metres of concrete. "
+            "The quantity passed independent verification.",
+        )
+        self.assertEqual(session.final_message, result)
+
+        self.assertTrue(
+            any(
+                "calculate_civil_quantity" in entry
+                for entry in session.logs
+            )
+        )
+
     async def test_final_response_without_tool_calls(self):
         session = FakeSession()
         agent = serve.Agent(session)

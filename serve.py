@@ -49,6 +49,7 @@ import taskbridge
 from agent.classifier import classify_task
 from agent.engineering.beam_workflow import analyze_beam_with_quality_control
 from agent.engineering.structural_design import design_rectangular_beam
+from agent.engineering.civil_workflow import calculate_civil_quantity
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -369,6 +370,37 @@ TOOLS = [
         tolerance={
             "type": "number",
             "description": "Optional verification tolerance; defaults to 1e-8.",
+        },
+    ),
+    tool(
+        "calculate_civil_quantity",
+        "Calculate and independently verify civil engineering quantities. "
+        "Methods: rectangular_prism, right_circular_cylinder, "
+        "rectangular_excavation, rectangular_beam_soffit_and_two_sides, "
+        "circular_bar_theoretical_mass. Inputs use metres and kg/m^3; "
+        "outputs use m^3, m^2, or kg. Excavation excludes bulking and "
+        "shrinkage; formwork excludes beam ends; bar mass excludes hooks, "
+        "bends, laps, and couplers. This is quantity estimation, not a "
+        "complete construction specification.",
+        ["method", "parameters"],
+        method={
+            "type": "string",
+            "enum": [
+                "rectangular_prism",
+                "right_circular_cylinder",
+                "rectangular_excavation",
+                "rectangular_beam_soffit_and_two_sides",
+                "circular_bar_theoretical_mass",
+            ],
+        },
+        parameters={
+            "type": "object",
+            "description": "Method-specific numeric inputs in SI units.",
+            "additionalProperties": {"type": "number"},
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; maximum 0.01.",
         },
     ),
 ]
@@ -1687,6 +1719,7 @@ class Agent:
           "validate_engineering_parameters": self.validate_engineering_parameters,
           "analyze_simply_supported_beam": self.analyze_simply_supported_beam,
           "design_rectangular_beam": self.design_rectangular_beam,
+          "calculate_civil_quantity": self.calculate_civil_quantity,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -1896,6 +1929,24 @@ class Agent:
         indent=2,
         allow_nan=False,
     )
+
+  async def calculate_civil_quantity(self, **args: Any) -> str:
+    """Calculate and independently verify a civil engineering quantity."""
+    method = args.pop("method", None)
+    parameters = args.pop("parameters", None)
+    tolerance = args.pop("tolerance", 1e-8)
+
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_civil_quantity(
+        method=method,
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
 
   def path(self, path: str) -> str:
     """Resolves `path` relative to `self.session.workdir` if not absolute.
