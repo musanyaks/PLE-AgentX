@@ -143,6 +143,89 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["status"], "PASS")
         self.assertTrue(data["verification"]["passed"])
 
+    async def test_rectangular_beam_design_passes(self):
+        result = await self.call_tool(
+            "design_rectangular_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "width_m": 0.3,
+                "depth_m": 0.6,
+                "allowable_bending_stress_pa": 150e6,
+                "allowable_shear_stress_pa": 10e6,
+                "allowable_deflection_m": 0.01,
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["bending_passed"])
+        self.assertTrue(data["shear_passed"])
+        self.assertTrue(data["deflection_passed"])
+        self.assertIsNotNone(data["analysis"])
+
+    async def test_rectangular_beam_unsafe_bending_fails(self):
+        result = await self.call_tool(
+            "design_rectangular_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "width_m": 0.3,
+                "depth_m": 0.6,
+                "allowable_bending_stress_pa": 1e6,
+                "allowable_shear_stress_pa": 10e6,
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "FAIL")
+        self.assertFalse(data["bending_passed"])
+        self.assertTrue(data["shear_passed"])
+
+    async def test_rectangular_beam_excessive_deflection_fails(self):
+        result = await self.call_tool(
+            "design_rectangular_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "width_m": 0.3,
+                "depth_m": 0.6,
+                "allowable_bending_stress_pa": 150e6,
+                "allowable_shear_stress_pa": 10e6,
+                "allowable_deflection_m": 0.00001,
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "FAIL")
+        self.assertTrue(data["bending_passed"])
+        self.assertTrue(data["shear_passed"])
+        self.assertFalse(data["deflection_passed"])
+
+    async def test_rectangular_beam_invalid_geometry_rejected(self):
+        result = await self.call_tool(
+            "design_rectangular_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "width_m": 0.0,
+                "depth_m": 0.6,
+                "allowable_bending_stress_pa": 150e6,
+                "allowable_shear_stress_pa": 10e6,
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_structural_design_tool_registered_once(self):
+        names = [
+            item["function"]["name"]
+            for item in serve.TOOLS
+        ]
+        self.assertEqual(names.count("design_rectangular_beam"), 1)
+
     async def test_engineering_tools_registered_once(self):
         names = [
             item["function"]["name"]
@@ -153,6 +236,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             "convert_engineering_units",
             "validate_engineering_parameters",
             "analyze_simply_supported_beam",
+            "design_rectangular_beam",
         ):
             with self.subTest(tool=name):
                 self.assertEqual(names.count(name), 1)

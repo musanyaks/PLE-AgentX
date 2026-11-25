@@ -48,6 +48,7 @@ import openai
 import taskbridge
 from agent.classifier import classify_task
 from agent.engineering.beam_workflow import analyze_beam_with_quality_control
+from agent.engineering.structural_design import design_rectangular_beam
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -314,6 +315,56 @@ TOOLS = [
         second_moment_area_m4={
             "type": "number",
             "description": "Second moment of area in m^4.",
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; defaults to 1e-8.",
+        },
+    ),
+    tool(
+        "design_rectangular_beam",
+        "Perform simplified elastic design checks for a simply supported "
+        "rectangular beam under a full-span uniformly distributed load. "
+        "All inputs use SI units. Checks bending stress, maximum shear stress, "
+        "and optionally deflection against user-supplied allowable limits. "
+        "This is not a complete structural design-code compliance check.",
+        [
+            "span_m",
+            "udl_n_per_m",
+            "elastic_modulus_pa",
+            "width_m",
+            "depth_m",
+            "allowable_bending_stress_pa",
+            "allowable_shear_stress_pa",
+        ],
+        span_m={"type": "number", "description": "Beam span in metres."},
+        udl_n_per_m={
+            "type": "number",
+            "description": "Full-span uniformly distributed load in N/m.",
+        },
+        elastic_modulus_pa={
+            "type": "number",
+            "description": "Elastic modulus in Pa.",
+        },
+        width_m={
+            "type": "number",
+            "description": "Rectangular section width in metres.",
+        },
+        depth_m={
+            "type": "number",
+            "description": "Rectangular section depth in metres.",
+        },
+        allowable_bending_stress_pa={
+            "type": "number",
+            "description": "User-supplied allowable bending stress in Pa.",
+        },
+        allowable_shear_stress_pa={
+            "type": "number",
+            "description": "User-supplied allowable shear stress in Pa.",
+        },
+        allowable_deflection_m={
+            "type": "number",
+            "description": "Optional allowable maximum deflection in metres.",
         },
         tolerance={
             "type": "number",
@@ -1635,6 +1686,7 @@ class Agent:
           "convert_engineering_units": self.convert_engineering_units,
           "validate_engineering_parameters": self.validate_engineering_parameters,
           "analyze_simply_supported_beam": self.analyze_simply_supported_beam,
+          "design_rectangular_beam": self.design_rectangular_beam,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -1810,6 +1862,31 @@ class Agent:
     tolerance = parameters.pop("tolerance", 1e-8)
 
     report = analyze_beam_with_quality_control(
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+
+    return json.dumps(
+        asdict(report),
+        indent=2,
+        allow_nan=False,
+    )
+
+  async def design_rectangular_beam(self, **args: Any) -> str:
+    """Run simplified rectangular beam design checks.
+
+    Args:
+      **args: Rectangular beam parameters in SI units, optional deflection
+        limit, and optional verification tolerance.
+
+    Returns:
+      JSON containing validation, analysis, stress, utilization, and
+      serviceability results.
+    """
+    parameters = dict(args)
+    tolerance = parameters.pop("tolerance", 1e-8)
+
+    report = design_rectangular_beam(
         parameters=parameters,
         tolerance=tolerance,
     )
