@@ -24,6 +24,33 @@ class FakeSession:
         self.logs.append(message)
 
 
+def make_tool_reply(name, arguments, call_id):
+    """Build a simulated streamed model reply containing one tool call."""
+    reply = serve.Reply()
+    reply.add_call(
+        type(
+            "ToolCallDelta",
+            (),
+            {
+                "index": 0,
+                "id": call_id,
+                "function": type(
+                    "FunctionDelta",
+                    (),
+                    {
+                        "name": name,
+                        "arguments": json.dumps(arguments),
+                        "model_extra": {},
+                    },
+                )(),
+                "model_extra": {},
+            },
+        )()
+    )
+    reply.finish = "tool_calls"
+    return reply
+
+
 class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_model_tool_execution_and_final_response(self):
@@ -31,32 +58,11 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         agent = serve.Agent(session)
 
         # Simulate the model requesting a real engineering unit conversion.
-        tool_reply = serve.Reply()
-        tool_reply.add_call(
-            type(
-                "ToolCallDelta",
-                (),
-                {
-                    "index": 0,
-                    "id": "call_conversion_1",
-                    "function": type(
-                        "FunctionDelta",
-                        (),
-                        {
-                            "name": "convert_engineering_units",
-                            "arguments": json.dumps({
-                                "value": 5,
-                                "from_unit": "m",
-                                "to_unit": "mm",
-                            }),
-                            "model_extra": {},
-                        },
-                    )(),
-                    "model_extra": {},
-                },
-            )()
+        tool_reply = make_tool_reply(
+            "convert_engineering_units",
+            {"value": 5, "from_unit": "m", "to_unit": "mm"},
+            "call_conversion_1",
         )
-        tool_reply.finish = "tool_calls"
 
         # Simulate the model's final response after receiving the tool result.
         final_reply = serve.Reply()
@@ -129,6 +135,105 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(
             any(
                 "convert_engineering_units" in entry
+                for entry in session.logs
+            )
+        )
+
+    async def test_structural_design_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Design a simply supported rectangular beam under a "
+            "uniformly distributed load."
+        )
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "design_rectangular_beam",
+            {
+                "span_m": 6.0,
+                "udl_n_per_m": 10000.0,
+                "elastic_modulus_pa": 200e9,
+                "width_m": 0.3,
+                "depth_m": 0.6,
+                "allowable_bending_stress_pa": 150e6,
+                "allowable_shear_stress_pa": 10e6,
+            },
+            "call_structural_design_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The rectangular beam design passed the engineering checks "
+            "and independent verification."
+        )
+        final_reply.finish = "stop"
+
+        messages_seen_by_final_call = None
+        completion_count = 0
+
+        async def simulated_complete(**kwargs):
+            nonlocal completion_count, messages_seen_by_final_call
+
+            completion_count += 1
+
+            if completion_count == 1:
+                return tool_reply
+
+            messages_seen_by_final_call = [
+                dict(message) for message in agent.messages
+            ]
+            return final_reply
+
+        agent.complete = AsyncMock(side_effect=simulated_complete)
+
+        result = await agent.run()
+
+        self.assertEqual(completion_count, 2)
+
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_structural_design_1",
+        )
+
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "PASS")
+        self.assertTrue(tool_result["verification"]["passed"])
+        self.assertTrue(
+            all(
+                check["passed"]
+                for check in tool_result["verification"]["checks"]
+            )
+        )
+
+        self.assertIsNotNone(messages_seen_by_final_call)
+        final_call_tool_messages = [
+            message
+            for message in messages_seen_by_final_call
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(final_call_tool_messages), 1)
+
+        final_tool_result = json.loads(
+            final_call_tool_messages[0]["content"]
+        )
+        self.assertEqual(final_tool_result["status"], "PASS")
+        self.assertTrue(final_tool_result["verification"]["passed"])
+
+        self.assertEqual(
+            result,
+            "The rectangular beam design passed the engineering checks "
+            "and independent verification.",
+        )
+        self.assertEqual(session.final_message, result)
+        self.assertTrue(
+            any(
+                "design_rectangular_beam" in entry
                 for entry in session.logs
             )
         )
