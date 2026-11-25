@@ -7,6 +7,9 @@ from typing import Any
 from agent.engineering.units import UNITS
 
 
+MAX_VERIFICATION_TOLERANCE = 1e-2
+
+
 @dataclass(frozen=True)
 class ParameterSpec:
     """Validation rules for one engineering parameter."""

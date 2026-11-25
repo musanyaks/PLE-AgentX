@@ -75,6 +75,21 @@ class BeamWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "REJECTED")
 
+    def test_maximum_tolerance_is_accepted(self):
+        report = analyze_beam_with_quality_control(
+            VALID_INPUT,
+            tolerance=0.01,
+        )
+        self.assertEqual(report.status, "PASS")
+
+    def test_tolerance_above_maximum_is_rejected(self):
+        report = analyze_beam_with_quality_control(
+            VALID_INPUT,
+            tolerance=0.010001,
+        )
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIsNone(report.result)
+
     def test_overflowing_calculation_fails(self):
         data = VALID_INPUT.copy()
         data["span_m"] = 1e100

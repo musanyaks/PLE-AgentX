@@ -4,7 +4,10 @@ from dataclasses import dataclass
 import math
 
 from agent.engineering.beam import BeamResult
-from agent.engineering.validation import is_finite_number
+from agent.engineering.validation import (
+    is_finite_number,
+    MAX_VERIFICATION_TOLERANCE,
+)
 
 
 @dataclass(frozen=True)
@@ -63,8 +66,10 @@ def verify_simply_supported_udl(
     if udl_n_per_m < 0:
         raise ValueError("UDL cannot be negative.")
 
-    if tolerance <= 0:
-        raise ValueError("Tolerance must be positive.")
+    if tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
+        raise ValueError(
+            "Tolerance must be positive and no greater than 0.01."
+        )
 
     try:
         total_load = udl_n_per_m * span_m
@@ -120,7 +125,7 @@ def verify_simply_supported_udl(
 
         if actual_is_valid:
             residual = abs(actual - expected)
-            passed = residual <= tolerance * max(1.0, abs(expected))
+            passed = math.isclose(actual, expected, rel_tol=tolerance, abs_tol=0.0)
             actual_value = float(actual)
         else:
             residual = math.inf

@@ -1,6 +1,6 @@
 """Simplified elastic design checks for rectangular structural beams."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from agent.engineering.beam_workflow import (
@@ -11,6 +11,7 @@ from agent.engineering.validation import (
     ValidationIssue,
     ValidationReport,
     is_finite_number,
+    MAX_VERIFICATION_TOLERANCE,
     validate_parameters,
 )
 
@@ -53,6 +54,7 @@ class StructuralDesignReport:
     deflection_passed: bool | None = None
     assumptions: tuple[str, ...] = ()
     error: str | None = None
+    verification: Any = None
 
     @property
     def passed(self) -> bool:
@@ -139,12 +141,12 @@ def design_rectangular_beam(
                 "Tolerance must be finite.",
             )
         )
-    elif tolerance <= 0:
+    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
         issues.append(
             ValidationIssue(
                 "tolerance",
                 "invalid_tolerance",
-                "Tolerance must be positive.",
+                "Tolerance must be positive and no greater than 0.01.",
             )
         )
 
@@ -244,7 +246,7 @@ def design_rectangular_beam(
             else "FAIL"
         )
 
-        return StructuralDesignReport(
+        report = StructuralDesignReport(
             status=status,
             validation=validation,
             analysis=analysis,
@@ -276,6 +278,39 @@ def design_rectangular_beam(
                 ),
             ),
         )
+
+        from agent.verification.structural_checks import (
+            verify_rectangular_beam_design,
+        )
+
+        try:
+            verification = verify_rectangular_beam_design(
+                parameters=parameters,
+                design_report=report,
+                tolerance=tolerance,
+            )
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            return replace(
+                report,
+                status="FAILED",
+                error=f"Independent structural verification failed: {exc}",
+            )
+
+        if not verification.passed:
+            failed_names = ", ".join(
+                check.name for check in verification.failed_checks
+            )
+            return replace(
+                report,
+                status="FAILED",
+                verification=verification,
+                error=(
+                    "Independent structural verification did not pass. "
+                    f"Failed checks: {failed_names}"
+                ),
+            )
+
+        return replace(report, verification=verification)
 
     except (TypeError, ValueError, OverflowError) as exc:
         return StructuralDesignReport(

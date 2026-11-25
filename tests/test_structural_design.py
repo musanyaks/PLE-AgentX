@@ -26,6 +26,62 @@ class TestStructuralDesign(unittest.TestCase):
         self.assertTrue(report.passed)
         self.assertTrue(report.validation.valid)
 
+    def test_successful_design_includes_independent_verification(self):
+        report = design_rectangular_beam(self.parameters)
+
+        self.assertEqual(report.status, "PASS")
+        self.assertIsNotNone(report.verification)
+        self.assertTrue(report.verification.passed)
+        self.assertEqual(report.verification.failed_checks, ())
+
+    def test_unsafe_design_remains_fail_after_verification(self):
+        parameters = self.parameters.copy()
+        parameters["allowable_bending_stress_pa"] = 1e6
+
+        report = design_rectangular_beam(parameters)
+
+        self.assertEqual(report.status, "FAIL")
+        self.assertIsNotNone(report.verification)
+        self.assertTrue(report.verification.passed)
+        self.assertFalse(report.passed)
+
+    @patch(
+        "agent.verification.structural_checks."
+        "verify_rectangular_beam_design"
+    )
+    def test_failed_independent_verification_blocks_pass(
+        self, mock_verification
+    ):
+        from types import SimpleNamespace
+
+        mock_verification.return_value = SimpleNamespace(
+            passed=False,
+            failed_checks=(
+                SimpleNamespace(name="bending_stress_pa"),
+            ),
+        )
+
+        report = design_rectangular_beam(self.parameters)
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertFalse(report.passed)
+        self.assertIsNotNone(report.verification)
+        self.assertFalse(report.verification.passed)
+        self.assertIn("bending_stress_pa", report.error)
+
+    @patch(
+        "agent.verification.structural_checks."
+        "verify_rectangular_beam_design",
+        side_effect=ValueError("verification test failure"),
+    )
+    def test_verification_exception_blocks_pass(self, mock_verification):
+        report = design_rectangular_beam(self.parameters)
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertFalse(report.passed)
+        self.assertIsNone(report.verification)
+        self.assertIn("verification test failure", report.error)
+
     def test_rectangular_section_geometry(self):
         report = design_rectangular_beam(self.parameters)
 
@@ -106,6 +162,22 @@ class TestStructuralDesign(unittest.TestCase):
         )
 
         self.assertEqual(report.status, "REJECTED")
+
+    def test_maximum_tolerance_is_accepted(self):
+        report = design_rectangular_beam(
+            self.parameters,
+            tolerance=0.01,
+        )
+        self.assertEqual(report.status, "PASS")
+        self.assertTrue(report.verification.passed)
+
+    def test_tolerance_above_maximum_is_rejected(self):
+        report = design_rectangular_beam(
+            self.parameters,
+            tolerance=0.010001,
+        )
+        self.assertEqual(report.status, "REJECTED")
+        self.assertFalse(report.validation.valid)
 
     def test_allowable_deflection_passes(self):
         parameters = self.parameters.copy()

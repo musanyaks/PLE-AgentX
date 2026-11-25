@@ -5,6 +5,7 @@ from typing import Any
 
 from agent.engineering.beam import BeamResult, simply_supported_udl
 from agent.engineering.validation import (
+    MAX_VERIFICATION_TOLERANCE,
     ParameterSpec,
     ValidationIssue,
     ValidationReport,
@@ -89,9 +90,11 @@ def analyze_beam_with_quality_control(
         issues.append(ValidationIssue(
             "tolerance", "not_finite", "Tolerance must be finite."
         ))
-    elif tolerance <= 0:
+    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
         issues.append(ValidationIssue(
-            "tolerance", "invalid_tolerance", "Tolerance must be positive."
+            "tolerance",
+            "invalid_tolerance",
+            "Tolerance must be positive and no greater than 0.01.",
         ))
 
     validation = ValidationReport(

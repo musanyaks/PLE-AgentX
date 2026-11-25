@@ -16,16 +16,58 @@ class BeamVerificationTests(unittest.TestCase):
         }
         self.result = simply_supported_udl(**self.inputs)
 
-    def verify(self, result):
+    def verify(self, result, tolerance=1e-8):
         return verify_simply_supported_udl(
             **self.inputs,
             result=result,
+            tolerance=tolerance,
         )
 
     def test_correct_result_passes(self):
         report = self.verify(self.result)
         self.assertTrue(report.passed)
         self.assertEqual(len(report.failed_checks), 0)
+
+    def test_maximum_tolerance_is_accepted(self):
+        report = self.verify(self.result, tolerance=0.01)
+        self.assertTrue(report.passed)
+
+    def test_tolerance_above_maximum_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.verify(self.result, tolerance=0.010001)
+
+    def test_small_absolute_deflection_error_is_detected(self):
+        incorrect = replace(
+            self.result,
+            maximum_deflection_m=self.result.maximum_deflection_m + 0.005,
+        )
+        report = self.verify(incorrect, tolerance=0.01)
+
+        self.assertFalse(report.passed)
+        self.assertIn(
+            "maximum_deflection",
+            {check.name for check in report.failed_checks},
+        )
+
+    def test_zero_expected_value_requires_exact_match(self):
+        zero_load_inputs = {
+            **self.inputs,
+            "udl_n_per_m": 0.0,
+        }
+        zero_result = simply_supported_udl(**zero_load_inputs)
+        incorrect = replace(zero_result, maximum_deflection_m=1e-12)
+
+        report = verify_simply_supported_udl(
+            **zero_load_inputs,
+            result=incorrect,
+            tolerance=0.01,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn(
+            "maximum_deflection",
+            {check.name for check in report.failed_checks},
+        )
 
     def test_all_nine_checks_are_performed(self):
         report = self.verify(self.result)
