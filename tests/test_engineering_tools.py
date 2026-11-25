@@ -358,11 +358,86 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             "analyze_simply_supported_beam",
             "design_rectangular_beam",
             "calculate_civil_quantity",
+            "calculate_electrical_quantity",
+            "calculate_mechanical_quantity",
         ):
             with self.subTest(tool=name):
                 self.assertEqual(names.count(name), 1)
 
 
+
+    async def test_mechanical_newtons_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_mechanical_quantity",
+            {
+                "method": "newtons_second_law",
+                "parameters": {
+                    "mass_kg": 10.0,
+                    "acceleration_m_s2": 2.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["force_n"], 20.0
+        )
+
+    async def test_mechanical_potential_energy_default_gravity(self):
+        result = await self.call_tool(
+            "calculate_mechanical_quantity",
+            {
+                "method": "gravitational_potential_energy",
+                "parameters": {
+                    "mass_kg": 10.0,
+                    "height_m": 5.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["potential_energy_j"],
+            10.0 * 9.80665 * 5.0,
+        )
+
+    async def test_mechanical_invalid_input_is_rejected(self):
+        result = await self.call_tool(
+            "calculate_mechanical_quantity",
+            {
+                "method": "newtons_second_law",
+                "parameters": {
+                    "mass_kg": 0.0,
+                    "acceleration_m_s2": 2.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_mechanical_tool_schema_declares_six_methods(self):
+        matches = [
+            item["function"]
+            for item in serve.TOOLS
+            if item["function"]["name"] == "calculate_mechanical_quantity"
+        ]
+        self.assertEqual(len(matches), 1)
+        schema = matches[0]["parameters"]
+        self.assertEqual(schema["required"], ["method", "parameters"])
+        self.assertEqual(
+            schema["properties"]["method"]["enum"],
+            [
+                "newtons_second_law",
+                "work_done",
+                "kinetic_energy",
+                "gravitational_potential_energy",
+                "rotational_torque",
+                "rotational_power",
+            ],
+        )
 
     async def test_electrical_dc_tool_passes_independent_verification(self):
         result = await self.call_tool(

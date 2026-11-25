@@ -357,6 +357,72 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
 
 
 
+    async def test_mechanical_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Perform a mechanical calculation using Newton's second law: "
+            "a 10 kg mass accelerates at 2 m/s^2."
+        )
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_mechanical_quantity",
+            {
+                "method": "newtons_second_law",
+                "parameters": {
+                    "mass_kg": 10.0,
+                    "acceleration_m_s2": 2.0,
+                },
+            },
+            "call_mechanical_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The calculated force is 20 N. "
+            "The result passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        completion_count = 0
+
+        async def simulated_complete(**kwargs):
+            nonlocal completion_count
+            completion_count += 1
+            if completion_count == 1:
+                return tool_reply
+            return final_reply
+
+        agent.complete = AsyncMock(side_effect=simulated_complete)
+
+        result = await agent.run()
+
+        self.assertEqual(completion_count, 2)
+        self.assertEqual(
+            result,
+            "The calculated force is 20 N. "
+            "The result passed independent verification.",
+        )
+
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_mechanical_1",
+        )
+
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "PASS")
+        self.assertTrue(tool_result["verification"]["passed"])
+        self.assertAlmostEqual(
+            tool_result["result"]["quantities"]["force_n"],
+            20.0,
+        )
+
     async def test_electrical_tool_execution_and_final_response(self):
         session = FakeSession()
         session.instruction = (

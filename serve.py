@@ -51,6 +51,7 @@ from agent.engineering.beam_workflow import analyze_beam_with_quality_control
 from agent.engineering.structural_design import design_rectangular_beam
 from agent.engineering.civil_workflow import calculate_civil_quantity
 from agent.engineering.electrical_workflow import calculate_electrical_quantity
+from agent.engineering.mechanical_workflow import calculate_mechanical_quantity
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -428,6 +429,42 @@ TOOLS = [
         parameters={
             "type": "object",
             "description": "Method-specific electrical inputs.",
+            "additionalProperties": {"type": "number"},
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; maximum 0.01.",
+        },
+    ),
+    tool(
+        "calculate_mechanical_quantity",
+        "Calculate and independently verify basic mechanical quantities. "
+        "Supported methods: newtons_second_law, work_done, kinetic_energy, "
+        "gravitational_potential_energy, rotational_torque, rotational_power. "
+        "Use SI units: kg, m, m/s, m/s^2, N, J, N*m, rad/s and W. "
+        "Acceleration and velocity may be signed. Work assumes constant "
+        "force parallel to displacement and reports non-negative work. "
+        "Torque assumes perpendicular force and reports magnitude. "
+        "Rotational power assumes aligned positive torque and angular "
+        "velocity. Gravitational acceleration defaults to 9.80665 m/s^2. "
+        "This tool does not perform fatigue analysis, bearing selection, "
+        "pressure-vessel design, machine design code checks, or "
+        "engineering-code compliance.",
+        ["method", "parameters"],
+        method={
+            "type": "string",
+            "enum": [
+                "newtons_second_law",
+                "work_done",
+                "kinetic_energy",
+                "gravitational_potential_energy",
+                "rotational_torque",
+                "rotational_power",
+            ],
+        },
+        parameters={
+            "type": "object",
+            "description": "Method-specific mechanical inputs in SI units.",
             "additionalProperties": {"type": "number"},
         },
         tolerance={
@@ -1723,8 +1760,9 @@ class Agent:
     """Dispatches a tool call by `name` and returns its clipped text output.
 
     Args:
-      name: Tool function name (`bash`, `read_file`, `write_file`, `edit_file`,
-        `mcp_find`, `mcp_call`, or a direct MCP tool name).
+      name: Tool function name, including file operations, MCP tools, and
+        engineering tools for structural, civil, electrical, and mechanical
+        calculations and verification.
       args: Parsed tool arguments dictionary.
 
     Returns:
@@ -1753,6 +1791,7 @@ class Agent:
           "design_rectangular_beam": self.design_rectangular_beam,
           "calculate_civil_quantity": self.calculate_civil_quantity,
           "calculate_electrical_quantity": self.calculate_electrical_quantity,
+          "calculate_mechanical_quantity": self.calculate_mechanical_quantity,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -1993,6 +2032,24 @@ class Agent:
       )
 
     report = calculate_electrical_quantity(
+        method=method,
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def calculate_mechanical_quantity(self, **args: Any) -> str:
+    """Calculate and independently verify a mechanical quantity."""
+    method = args.pop("method", None)
+    parameters = args.pop("parameters", None)
+    tolerance = args.pop("tolerance", 1e-8)
+
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_mechanical_quantity(
         method=method,
         parameters=parameters,
         tolerance=tolerance,
