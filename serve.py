@@ -50,6 +50,7 @@ from agent.classifier import classify_task
 from agent.engineering.beam_workflow import analyze_beam_with_quality_control
 from agent.engineering.structural_design import design_rectangular_beam
 from agent.engineering.civil_workflow import calculate_civil_quantity
+from agent.engineering.electrical_workflow import calculate_electrical_quantity
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -396,6 +397,37 @@ TOOLS = [
         parameters={
             "type": "object",
             "description": "Method-specific numeric inputs in SI units.",
+            "additionalProperties": {"type": "number"},
+        },
+        tolerance={
+            "type": "number",
+            "description": "Optional verification tolerance; maximum 0.01.",
+        },
+    ),
+    tool(
+        "calculate_electrical_quantity",
+        "Calculate and independently verify basic electrical quantities. "
+        "Methods: dc_resistive_circuit, single_phase_ac_power, "
+        "balanced_three_phase_ac_power. DC inputs use volts and ohms. "
+        "AC inputs use RMS volts and amperes; three-phase voltage is "
+        "line-to-line and current is line current. Power factor must be "
+        "between 0 and 1. AC calculations assume sinusoidal steady state "
+        "and balanced three-phase operation where applicable. Reactive "
+        "power is reported as a magnitude; leading/lagging sign is not "
+        "determined. This tool does not perform cable sizing, protection "
+        "coordination, fault analysis, or electrical code compliance.",
+        ["method", "parameters"],
+        method={
+            "type": "string",
+            "enum": [
+                "dc_resistive_circuit",
+                "single_phase_ac_power",
+                "balanced_three_phase_ac_power",
+            ],
+        },
+        parameters={
+            "type": "object",
+            "description": "Method-specific electrical inputs.",
             "additionalProperties": {"type": "number"},
         },
         tolerance={
@@ -1720,6 +1752,7 @@ class Agent:
           "analyze_simply_supported_beam": self.analyze_simply_supported_beam,
           "design_rectangular_beam": self.design_rectangular_beam,
           "calculate_civil_quantity": self.calculate_civil_quantity,
+          "calculate_electrical_quantity": self.calculate_electrical_quantity,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -1942,6 +1975,24 @@ class Agent:
       )
 
     report = calculate_civil_quantity(
+        method=method,
+        parameters=parameters,
+        tolerance=tolerance,
+    )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def calculate_electrical_quantity(self, **args: Any) -> str:
+    """Calculate and independently verify an electrical quantity."""
+    method = args.pop("method", None)
+    parameters = args.pop("parameters", None)
+    tolerance = args.pop("tolerance", 1e-8)
+
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_electrical_quantity(
         method=method,
         parameters=parameters,
         tolerance=tolerance,

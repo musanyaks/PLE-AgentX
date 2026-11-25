@@ -356,5 +356,93 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.final_message, "Task completed.")
 
 
+
+    async def test_electrical_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Calculate the current and power in a 12 volt DC circuit "
+            "with a 4 ohm resistive load."
+        )
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_electrical_quantity",
+            {
+                "method": "dc_resistive_circuit",
+                "parameters": {
+                    "voltage_v": 12.0,
+                    "resistance_ohm": 4.0,
+                },
+            },
+            "call_electrical_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The DC circuit current is 3 A and its power is 36 W. "
+            "The calculation passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        completion_count = 0
+        messages_seen_by_final_call = None
+
+        async def simulated_complete(**kwargs):
+            nonlocal completion_count, messages_seen_by_final_call
+            completion_count += 1
+
+            if completion_count == 1:
+                return tool_reply
+
+            messages_seen_by_final_call = [
+                dict(message) for message in agent.messages
+            ]
+            return final_reply
+
+        agent.complete = AsyncMock(side_effect=simulated_complete)
+
+        result = await agent.run()
+
+        self.assertEqual(completion_count, 2)
+
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_electrical_1",
+        )
+
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "PASS")
+        self.assertTrue(tool_result["verification"]["passed"])
+        self.assertAlmostEqual(
+            tool_result["result"]["quantities"]["current_a"],
+            3.0,
+        )
+        self.assertAlmostEqual(
+            tool_result["result"]["quantities"]["power_w"],
+            36.0,
+        )
+
+        self.assertIsNotNone(messages_seen_by_final_call)
+        final_call_tool_messages = [
+            message
+            for message in messages_seen_by_final_call
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(final_call_tool_messages), 1)
+        self.assertEqual(
+            final_call_tool_messages[0]["tool_call_id"],
+            "call_electrical_1",
+        )
+
+        self.assertEqual(result, final_reply.text)
+        self.assertEqual(session.final_message, result)
+
+
 if __name__ == "__main__":
     unittest.main()

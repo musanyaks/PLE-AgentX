@@ -363,5 +363,109 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(names.count(name), 1)
 
 
+
+    async def test_electrical_dc_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_electrical_quantity",
+            {
+                "method": "dc_resistive_circuit",
+                "parameters": {
+                    "voltage_v": 12.0,
+                    "resistance_ohm": 4.0,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertAlmostEqual(data["result"]["quantities"]["current_a"], 3.0)
+        self.assertAlmostEqual(data["result"]["quantities"]["power_w"], 36.0)
+        self.assertTrue(data["verification"]["passed"])
+        self.assertTrue(
+            all(check["passed"] for check in data["verification"]["checks"])
+        )
+
+    async def test_electrical_three_phase_tool_passes(self):
+        result = await self.call_tool(
+            "calculate_electrical_quantity",
+            {
+                "method": "balanced_three_phase_ac_power",
+                "parameters": {
+                    "line_voltage_v": 400.0,
+                    "line_current_a": 10.0,
+                    "power_factor": 0.8,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["apparent_power_va"],
+            6928.203230275509,
+        )
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["real_power_w"],
+            5542.562584220407,
+        )
+
+    async def test_electrical_invalid_power_factor_is_rejected(self):
+        result = await self.call_tool(
+            "calculate_electrical_quantity",
+            {
+                "method": "single_phase_ac_power",
+                "parameters": {
+                    "voltage_v": 230.0,
+                    "current_a": 5.0,
+                    "power_factor": 1.2,
+                },
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+    async def test_electrical_tool_schema_declares_supported_methods(self):
+        matches = [
+            item["function"]
+            for item in serve.TOOLS
+            if item["function"]["name"] == "calculate_electrical_quantity"
+        ]
+        self.assertEqual(len(matches), 1)
+        schema = matches[0]["parameters"]
+        self.assertEqual(schema["required"], ["method", "parameters"])
+        self.assertEqual(
+            schema["properties"]["method"]["enum"],
+            [
+                "dc_resistive_circuit",
+                "single_phase_ac_power",
+                "balanced_three_phase_ac_power",
+            ],
+        )
+
+    async def test_electrical_tool_rejects_unexpected_top_level_arguments(self):
+        result = await self.call_tool(
+            "calculate_electrical_quantity",
+            {
+                "method": "dc_resistive_circuit",
+                "parameters": {
+                    "voltage_v": 12.0,
+                    "resistance_ohm": 4.0,
+                },
+                "unexpected": 1,
+            },
+        )
+        self.assertTrue(result.startswith("error:"))
+
+    async def test_electrical_tool_registered_once(self):
+        names = [
+            item["function"]["name"]
+            for item in serve.TOOLS
+        ]
+        self.assertEqual(
+            names.count("calculate_electrical_quantity"),
+            1,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
