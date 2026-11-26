@@ -50,6 +50,8 @@ DOMAIN_KEYWORDS = {
         "head loss", "pressure head",
         "volumetric flow", "mass flow",
         "specific gravity", "specific weight",
+        "flow regime", "flow classification",
+        "laminar flow", "transitional flow", "turbulent flow",
     },
     "thermodynamics": {
         "thermodynamics", "thermodynamic",

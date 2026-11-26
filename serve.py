@@ -478,14 +478,21 @@ TOOLS = [
         "calculate_fluid_quantity",
         "Calculate and independently verify fluid mechanics quantities. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
-        "bernoulli, reynolds_number. Use SI units: density kg/m^3, "
-        "pressure Pa, area m^2, velocity m/s, depth and head m, "
+        "bernoulli, reynolds_number, flow_regime. Use SI units: density "
+        "kg/m^3, pressure Pa, area m^2, velocity m/s, depth and head m, "
         "flow m^3/s or kg/s, characteristic_diameter_m in m, and "
         "dynamic_viscosity_pa_s in Pa*s. Reynolds number uses mean flow "
         "velocity, characteristic length (internal diameter for circular "
         "pipes), and dynamic viscosity, not kinematic viscosity. It returns "
         "a dimensionless value and does not independently classify flow "
-        "regime. Hydrostatic pressure is gauge pressure; "
+        "regime. Flow regime classification accepts a non-negative "
+        "dimensionless reynolds_number and returns laminar for Re < 2300, "
+        "transitional for 2300 <= Re <= 4000, or turbulent for Re > 4000. "
+        "These are conventional approximate criteria for internal "
+        "circular-pipe flow; actual transition depends on disturbances, "
+        "roughness, inlet conditions, and geometry. A Reynolds number of "
+        "zero is classified as laminar under this three-category model. "
+        "Hydrostatic pressure is gauge pressure; "
         "surface_gauge_pressure_pa may be signed. Bernoulli pressures are "
         "gauge pressures at a common reference, elevations may be signed, "
         "and velocities are non-negative speeds. Bernoulli uses the extended "
@@ -503,6 +510,7 @@ TOOLS = [
                 "continuity",
                 "bernoulli",
                 "reynolds_number",
+                "flow_regime",
             ],
         },
         parameters={

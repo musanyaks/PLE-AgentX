@@ -71,6 +71,41 @@ def _compare(
     )
 
 
+def _compare_categorical(
+    name: str,
+    expected: str,
+    actual: Any,
+) -> FluidVerificationCheck:
+    """Compare categorical results using exact string equality."""
+
+    if not isinstance(expected, str) or not expected.strip():
+        return FluidVerificationCheck(
+            name, False, expected, actual, None,
+            "Independent expected category is invalid.",
+        )
+
+    if not isinstance(actual, str) or not actual.strip():
+        return FluidVerificationCheck(
+            name, False, expected, actual, None,
+            "Reported category is missing or invalid.",
+        )
+
+    passed = actual == expected
+
+    return FluidVerificationCheck(
+        name=name,
+        passed=passed,
+        expected=expected,
+        actual=actual,
+        residual=None,
+        message=(
+            "Independent classification agrees."
+            if passed
+            else "Reported classification differs from independent classification."
+        ),
+    )
+
+
 def _failed_report(method: str, error: str) -> FluidVerificationReport:
     return FluidVerificationReport(
         method=method,
@@ -326,6 +361,44 @@ def verify_fluid_result(
                 "reynolds_number": "dimensionless",
             }
 
+        elif method == "flow_regime":
+            allowed = {"reynolds_number"}
+            if set(parameters) != allowed:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(allowed)}.",
+                )
+
+            reynolds_number = parameters["reynolds_number"]
+
+            if not (
+                is_finite_number(reynolds_number)
+                and reynolds_number >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Reynolds number must be finite and non-negative.",
+                )
+
+            # Independent classification; do not call the production
+            # classify_flow_regime() function.
+            if reynolds_number < 2300:
+                expected_regime = "laminar"
+            elif reynolds_number <= 4000:
+                expected_regime = "transitional"
+            else:
+                expected_regime = "turbulent"
+
+            expected = {
+                "reynolds_number": float(reynolds_number),
+                "flow_regime": expected_regime,
+            }
+
+            expected_units = {
+                "reynolds_number": "dimensionless",
+                "flow_regime": "classification",
+            }
+
         elif method == "bernoulli":
             required = {
                 "pressure1_pa",
@@ -461,12 +534,23 @@ def verify_fluid_result(
             )
 
         for name, value in expected.items():
-            checks.append(_compare(
-                name,
-                value,
-                result.quantities.get(name),
-                float(tolerance),
-            ))
+            if isinstance(value, str):
+                checks.append(
+                    _compare_categorical(
+                        name,
+                        value,
+                        result.quantities.get(name),
+                    )
+                )
+            else:
+                checks.append(
+                    _compare(
+                        name,
+                        value,
+                        result.quantities.get(name),
+                        float(tolerance),
+                    )
+                )
 
         return FluidVerificationReport(
             method=method,

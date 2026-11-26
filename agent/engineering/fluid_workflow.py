@@ -12,6 +12,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_fluid_properties,
     calculate_hydrostatic_pressure,
     calculate_reynolds_number,
+    classify_flow_regime,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -111,7 +112,6 @@ FLUID_SPECIFICATIONS = {
             required=False,
         ),
     ),
-
     "reynolds_number": (
         ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
         ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
@@ -126,6 +126,9 @@ FLUID_SPECIFICATIONS = {
             minimum=0.0,
         ),
     ),
+    "flow_regime": (
+        ParameterSpec("reynolds_number", numeric=True, minimum=0.0),
+    ),
 }
 
 
@@ -135,6 +138,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "continuity": calculate_continuity,
     "bernoulli": calculate_bernoulli,
     "reynolds_number": calculate_reynolds_number,
+    "flow_regime": classify_flow_regime,
 }
 
 
@@ -148,6 +152,7 @@ FLUID_DEFAULTS = {
         "surface_gauge_pressure_pa": 0.0,
     },
     "reynolds_number": {},
+    "flow_regime": {},
     "continuity": {},
     "bernoulli": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
@@ -164,6 +169,7 @@ FLUID_STRICTLY_POSITIVE = {
         "characteristic_diameter_m",
         "dynamic_viscosity_pa_s",
     },
+    "flow_regime": set(),
     "fluid_properties": {
         "density_kg_m3",
         "gravity_m_s2",

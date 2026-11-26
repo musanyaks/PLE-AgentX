@@ -4,19 +4,100 @@ import json
 import unittest
 from dataclasses import asdict, replace
 
-
 from agent.engineering.fluid_mechanics import (
     calculate_bernoulli,
     calculate_continuity,
     calculate_fluid_properties,
     calculate_hydrostatic_pressure,
-    calculate_reynolds_number
+    calculate_reynolds_number,
+    classify_flow_regime,
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
 
 class FluidVerificationTests(unittest.TestCase):
 
+    def test_flow_regime_is_independently_verified(self):
+        parameters, result = self.cases["flow_regime"]
+
+        report = verify_fluid_result(
+            "flow_regime",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertEqual(
+            result.quantities["flow_regime"],
+            "transitional",
+        )
+
+    def test_tampered_flow_regime_is_rejected(self):
+        parameters, result = self.cases["flow_regime"]
+        quantities = dict(result.quantities)
+        quantities["flow_regime"] = "turbulent"
+
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result(
+            "flow_regime",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "flow_regime" and not check.passed
+                for check in report.checks
+            )
+        )
+
+    def test_invalid_flow_regime_inputs_are_rejected(self):
+        _, result = self.cases["flow_regime"]
+
+        invalid_values = [
+            -1,
+            True,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            "3000",
+            None,
+        ]
+
+        for value in invalid_values:
+            with self.subTest(value=value):
+                report = verify_fluid_result(
+                    "flow_regime",
+                    {"reynolds_number": value},
+                    result,
+                )
+                self.assertFalse(report.passed)
+
+    def test_flow_regime_boundary_classifications_are_verified(self):
+        cases = [
+            (2299.99, "laminar"),
+            (2300, "transitional"),
+            (4000, "transitional"),
+            (4000.01, "turbulent"),
+        ]
+
+        for reynolds_number, expected_regime in cases:
+            with self.subTest(reynolds_number=reynolds_number):
+                result = classify_flow_regime(reynolds_number)
+
+                report = verify_fluid_result(
+                    "flow_regime",
+                    {"reynolds_number": reynolds_number},
+                    result,
+                )
+
+                self.assertTrue(report.passed, report.error)
+                self.assertEqual(
+                    result.quantities["flow_regime"],
+                    expected_regime,
+                )
 
     def test_reynolds_number_is_independently_verified(self):
         parameters, result = self.cases["reynolds_number"]
@@ -92,6 +173,12 @@ class FluidVerificationTests(unittest.TestCase):
                     "reference_density_kg_m3": 1000,
                 },
                 calculate_fluid_properties(1000),
+            ),
+            "flow_regime": (
+                {
+                    "reynolds_number": 3000
+                },
+                classify_flow_regime(3000),
             ),
             "hydrostatic_pressure": (
                 {

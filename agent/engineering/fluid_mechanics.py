@@ -15,7 +15,7 @@ class FluidResult:
     """Structured result from a fluid mechanics calculation."""
 
     method: str
-    quantities: dict[str, float]
+    quantities: dict[str, float | str]
     units: dict[str, str]
     assumptions: tuple[str, ...]
 
@@ -50,16 +50,21 @@ def _validate_finite(**values: Any) -> None:
 
 def _build_result(
     method: str,
-    quantities: dict[str, float],
+    quantities: dict[str, float | str],
     units: dict[str, str],
     assumptions: tuple[str, ...],
 ) -> FluidResult:
-    """Reject non-finite calculated quantities."""
+    """Reject invalid calculated quantities."""
 
     for name, value in quantities.items():
-        if not is_finite_number(value):
+        if isinstance(value, str):
+            if not value.strip():
+                raise ValueError(
+                    f"Calculated quantity '{name}' cannot be an empty string."
+                )
+        elif not is_finite_number(value):
             raise ArithmeticError(
-                f"Calculated quantity '{name}' is not finite."
+                f"Calculated quantity '{name}' is not finite or numeric."
             )
 
     return FluidResult(
@@ -404,5 +409,44 @@ def calculate_reynolds_number(
             "The calculation uses dynamic viscosity, not kinematic viscosity.",
             "The result is a dimensionless Reynolds number.",
             "The calculation does not independently determine flow regime.",
+        ),
+    )
+
+
+def classify_flow_regime(reynolds_number: float) -> FluidResult:
+    """Classify internal circular-pipe flow using Reynolds number.
+
+    Conventional criteria:
+        Re < 2300: laminar
+        2300 <= Re <= 4000: transitional
+        Re > 4000: turbulent
+    """
+
+    _validate_non_negative(reynolds_number=reynolds_number)
+
+    if reynolds_number < 2300:
+        flow_regime = "laminar"
+    elif reynolds_number <= 4000:
+        flow_regime = "transitional"
+    else:
+        flow_regime = "turbulent"
+
+    return _build_result(
+        method="flow_regime",
+        quantities={
+            "reynolds_number": float(reynolds_number),
+            "flow_regime": flow_regime,
+        },
+        units={
+            "reynolds_number": "dimensionless",
+            "flow_regime": "classification",
+        },
+        assumptions=(
+            "Classification uses conventional internal circular-pipe flow criteria.",
+            "Laminar flow occurs below Reynolds number 2300.",
+            "Transitional flow occurs from Reynolds number 2300 through 4000, inclusive.",
+            "Turbulent flow occurs above Reynolds number 4000.",
+            "Transition thresholds are approximate and depend on disturbances, roughness, inlet conditions, and geometry.",
+            "A Reynolds number of zero is classified as laminar under this three-category model.",
         ),
     )

@@ -7,6 +7,13 @@ from agent.classifier import classify_task
 
 class ClassifierTests(unittest.TestCase):
 
+    def test_flow_regime_classification_is_fluid_only(self):
+        result = classify_task(
+            "Classify the flow regime for internal pipe flow."
+        )
+        self.assertEqual(result.primary_domain, "fluid")
+        self.assertEqual(result.domains, ("fluid",))
+
     def test_thermal_resistance_is_thermodynamics_only(self):
         result = classify_task(
             "Calculate thermal resistance in a series network."

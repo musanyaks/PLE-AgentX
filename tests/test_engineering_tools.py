@@ -627,6 +627,26 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             0.0,
         )
 
+    async def test_flow_regime_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "flow_regime",
+                "parameters": {"reynolds_number": 3000.0},
+            },
+        )
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertEqual(
+            data["result"]["quantities"]["flow_regime"],
+            "transitional",
+        )
+        self.assertEqual(
+            data["result"]["quantities"]["reynolds_number"],
+            3000.0,
+        )
+
     async def test_fluid_tool_rejects_invalid_input(self):
         result = await self.call_tool(
             "calculate_fluid_quantity",
@@ -653,7 +673,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_five_methods(self):
+    async def test_fluid_tool_schema_declares_six_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -670,6 +690,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "continuity",
                 "bernoulli",
                 "reynolds_number",
+                "flow_regime",
             ],
         )
 

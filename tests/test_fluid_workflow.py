@@ -13,10 +13,70 @@ from agent.verification.fluid_checks import FluidVerificationReport
 
 class FluidWorkflowTests(unittest.TestCase):
 
+    def test_flow_regime_classification_passes(self):
+        report = calculate_fluid_quantity(
+            "flow_regime",
+            {"reynolds_number": 3000.0},
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["flow_regime"],
+            "transitional",
+        )
+        self.assertTrue(report.verification.passed)
+
+    def test_flow_regime_zero_reynolds_number_is_valid(self):
+        report = calculate_fluid_quantity(
+            "flow_regime",
+            {"reynolds_number": 0.0},
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["flow_regime"],
+            "laminar",
+        )
+
+    def test_flow_regime_negative_reynolds_number_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "flow_regime",
+            {"reynolds_number": -1.0},
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_flow_regime_boolean_reynolds_number_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "flow_regime",
+            {"reynolds_number": True},
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_flow_regime_missing_reynolds_number_is_rejected(self):
+        report = calculate_fluid_quantity("flow_regime", {})
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_flow_regime_unknown_parameter_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "flow_regime",
+            {
+                "reynolds_number": 3000.0,
+                "velocity_m_s": 2.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
     def setUp(self):
         self.cases = {
             "fluid_properties": {
                 "density_kg_m3": 1000.0,
+            },
+            "flow_regime": {
+                "reynolds_number": 3000.0,
             },
             "reynolds_number": {
                 "density_kg_m3": 1000.0,

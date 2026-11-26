@@ -10,6 +10,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_fluid_properties,
     calculate_hydrostatic_pressure,
     calculate_reynolds_number,
+    classify_flow_regime,
 )
 
 
@@ -565,5 +566,60 @@ class FluidResultIntegrityTests(unittest.TestCase):
             )
 
 
+class FlowRegimeClassificationTests(unittest.TestCase):
+    def test_laminar_flow(self):
+        result = classify_flow_regime(1500)
+        self.assertEqual(result.quantities["flow_regime"], "laminar")
+
+    def test_transitional_flow(self):
+        result = classify_flow_regime(3000)
+        self.assertEqual(result.quantities["flow_regime"], "transitional")
+
+    def test_turbulent_flow(self):
+        result = classify_flow_regime(5000)
+        self.assertEqual(result.quantities["flow_regime"], "turbulent")
+
+    def test_lower_boundary_is_transitional(self):
+        result = classify_flow_regime(2300)
+        self.assertEqual(result.quantities["flow_regime"], "transitional")
+
+    def test_value_below_lower_boundary_is_laminar(self):
+        result = classify_flow_regime(2299.99)
+        self.assertEqual(result.quantities["flow_regime"], "laminar")
+
+    def test_upper_boundary_is_transitional(self):
+        result = classify_flow_regime(4000)
+        self.assertEqual(result.quantities["flow_regime"], "transitional")
+
+    def test_value_above_upper_boundary_is_turbulent(self):
+        result = classify_flow_regime(4000.01)
+        self.assertEqual(result.quantities["flow_regime"], "turbulent")
+
+    def test_zero_reynolds_number_is_laminar(self):
+        result = classify_flow_regime(0)
+        self.assertEqual(result.quantities["flow_regime"], "laminar")
+
+    def test_result_contains_dimensionless_reynolds_number(self):
+        result = classify_flow_regime(3000)
+        self.assertEqual(result.quantities["reynolds_number"], 3000.0)
+        self.assertEqual(result.units["reynolds_number"], "dimensionless")
+
+    def test_result_uses_classification_unit(self):
+        result = classify_flow_regime(3000)
+        self.assertEqual(result.units["flow_regime"], "classification")
+
+    def test_negative_reynolds_number_is_rejected(self):
+        with self.assertRaises(ValueError):
+            classify_flow_regime(-1)
+
+    def test_boolean_reynolds_number_is_rejected(self):
+        with self.assertRaises(ValueError):
+            classify_flow_regime(True)
+
+    def test_non_finite_reynolds_number_is_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    classify_flow_regime(value)
 if __name__ == "__main__":
     unittest.main()
