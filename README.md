@@ -23,6 +23,9 @@
   <a href="#development-status">
     <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
   </a>
+  <a href="#roadmap">
+    <img src="https://img.shields.io/badge/Roadmap-View%20Progress-blueviolet" alt="View Project Roadmap">
+  </a>
 </p>
 
 
