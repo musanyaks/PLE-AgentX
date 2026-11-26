@@ -11,6 +11,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_hydrostatic_pressure,
     calculate_reynolds_number,
     classify_flow_regime,
+    calculate_darcy_friction_factor,
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
@@ -162,6 +163,198 @@ class FluidVerificationTests(unittest.TestCase):
 
                 self.assertFalse(report.passed)
 
+    def test_darcy_friction_factor_is_independently_verified(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+
+        report = verify_fluid_result(
+            "darcy_friction_factor",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertAlmostEqual(
+            result.quantities["friction_factor"],
+            0.01845244530756638,
+        )
+        self.assertEqual(
+            result.quantities["flow_regime"],
+            "turbulent",
+        )
+        self.assertEqual(
+            result.quantities["correlation"],
+            "swamee_jain_1976",
+        )
+
+    def test_laminar_darcy_friction_factor_is_independently_verified(self):
+        parameters = {
+            "reynolds_number": 1000,
+            "absolute_roughness_m": 0.00001,
+            "pipe_diameter_m": 0.1,
+        }
+
+        result = calculate_darcy_friction_factor(**parameters)
+
+        report = verify_fluid_result(
+            "darcy_friction_factor",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertAlmostEqual(
+            result.quantities["friction_factor"],
+            0.064,
+        )
+        self.assertEqual(
+            result.quantities["flow_regime"],
+            "laminar",
+        )
+
+    def test_tampered_darcy_friction_factor_is_rejected(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+        quantities = dict(result.quantities)
+        quantities["friction_factor"] *= 1.5
+
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result(
+            "darcy_friction_factor",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "friction_factor" and not check.passed
+                for check in report.checks
+            )
+        )
+
+    def test_tampered_darcy_correlation_is_rejected(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+        quantities = dict(result.quantities)
+        quantities["correlation"] = "colebrook_white"
+
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result(
+            "darcy_friction_factor",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "correlation" and not check.passed
+                for check in report.checks
+            )
+        )
+
+    def test_invalid_darcy_friction_factor_inputs_are_rejected(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+
+        invalid_cases = [
+            {"reynolds_number": 0},
+            {"reynolds_number": 2300},
+            {"reynolds_number": 4000},
+            {"reynolds_number": 4500},
+            {"reynolds_number": 1e8 + 1},
+            {"reynolds_number": True},
+            {"reynolds_number": float("nan")},
+            {"absolute_roughness_m": -1},
+            {"absolute_roughness_m": True},
+            {"absolute_roughness_m": float("inf")},
+            {"pipe_diameter_m": 0},
+            {"pipe_diameter_m": -0.1},
+            {"pipe_diameter_m": True},
+            {"pipe_diameter_m": float("nan")},
+        ]
+
+        for changes in invalid_cases:
+            with self.subTest(changes=changes):
+                invalid_parameters = {
+                    **parameters,
+                    **changes,
+                }
+
+                report = verify_fluid_result(
+                    "darcy_friction_factor",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
+
+    def test_darcy_laminar_verification_allows_high_relative_roughness(self):
+        parameters = {
+            "reynolds_number": 1000,
+            "absolute_roughness_m": 0.006,
+            "pipe_diameter_m": 0.1,
+        }
+        result = calculate_darcy_friction_factor(**parameters)
+
+        self.assertGreater(
+            result.quantities["relative_roughness"],
+            0.05,
+        )
+
+        report = verify_fluid_result(
+            "darcy_friction_factor",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertAlmostEqual(
+            result.quantities["friction_factor"],
+            0.064,
+        )
+        self.assertEqual(result.quantities["flow_regime"], "laminar")
+
+    def test_darcy_swamee_jain_roughness_limits_are_enforced(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+
+        for relative_roughness in (0, 0.5e-6, 0.050001):
+            with self.subTest(relative_roughness=relative_roughness):
+                invalid_parameters = {
+                    **parameters,
+                    "absolute_roughness_m": (
+                        relative_roughness
+                        * parameters["pipe_diameter_m"]
+                    ),
+                }
+
+                report = verify_fluid_result(
+                    "darcy_friction_factor",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
+
+    def test_darcy_missing_and_extra_parameters_are_rejected(self):
+        parameters, result = self.cases["darcy_friction_factor"]
+
+        missing = dict(parameters)
+        missing.pop("pipe_diameter_m")
+
+        extra = {
+            **parameters,
+            "unexpected": 123,
+        }
+
+        for invalid_parameters in (missing, extra):
+            with self.subTest(parameters=invalid_parameters):
+                report = verify_fluid_result(
+                    "darcy_friction_factor",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
 
 
     def setUp(self):
@@ -173,6 +366,18 @@ class FluidVerificationTests(unittest.TestCase):
                     "reference_density_kg_m3": 1000,
                 },
                 calculate_fluid_properties(1000),
+            ),
+            "darcy_friction_factor": (
+                {
+                    "reynolds_number": 100000,
+                    "absolute_roughness_m": 0.00001,
+                    "pipe_diameter_m": 0.1,
+                },
+                calculate_darcy_friction_factor(
+                    reynolds_number=100000,
+                    absolute_roughness_m=0.00001,
+                    pipe_diameter_m=0.1,
+                ),
             ),
             "flow_regime": (
                 {

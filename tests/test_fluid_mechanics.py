@@ -11,6 +11,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_hydrostatic_pressure,
     calculate_reynolds_number,
     classify_flow_regime,
+    calculate_darcy_friction_factor,
 )
 
 
@@ -514,6 +515,214 @@ class ReynoldsNumberTests(unittest.TestCase):
                 characteristic_diameter_m=1e308,
                 dynamic_viscosity_pa_s=1e-308,
             )
+
+
+class DarcyFrictionFactorTests(unittest.TestCase):
+
+    def test_laminar_reference_case(self):
+        result = calculate_darcy_friction_factor(
+            reynolds_number=1000,
+            absolute_roughness_m=0.0001,
+            pipe_diameter_m=0.1,
+        )
+
+        self.assertEqual(result.method, "darcy_friction_factor")
+        self.assertAlmostEqual(
+            result.quantities["friction_factor"],
+            0.064,
+        )
+        self.assertEqual(result.quantities["flow_regime"], "laminar")
+        self.assertEqual(
+            result.quantities["correlation"],
+            "laminar_64_over_re",
+        )
+
+    def test_laminar_friction_factor_is_independent_of_roughness(self):
+        smooth = calculate_darcy_friction_factor(1000, 0, 0.1)
+        rough = calculate_darcy_friction_factor(1000, 0.006, 0.1)
+
+        self.assertGreater(
+            rough.quantities["relative_roughness"],
+            0.05,
+        )
+        self.assertAlmostEqual(
+            smooth.quantities["friction_factor"],
+            0.064,
+        )
+        self.assertAlmostEqual(
+            rough.quantities["friction_factor"],
+            0.064,
+        )
+
+    def test_turbulent_swamee_jain_reference_case(self):
+        result = calculate_darcy_friction_factor(
+            reynolds_number=100000,
+            absolute_roughness_m=0.00001,
+            pipe_diameter_m=0.1,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["friction_factor"],
+            0.0184524453,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            result.quantities["relative_roughness"],
+            0.0001,
+        )
+        self.assertEqual(result.quantities["flow_regime"], "turbulent")
+        self.assertEqual(
+            result.quantities["correlation"],
+            "swamee_jain_1976",
+        )
+
+    def test_swamee_jain_lower_reynolds_boundary(self):
+        result = calculate_darcy_friction_factor(5000, 0.00001, 0.1)
+
+        self.assertEqual(result.quantities["flow_regime"], "turbulent")
+        self.assertGreater(result.quantities["friction_factor"], 0)
+
+    def test_swamee_jain_upper_reynolds_boundary(self):
+        result = calculate_darcy_friction_factor(
+            1e8,
+            0.00001,
+            0.1,
+        )
+
+        self.assertEqual(result.quantities["flow_regime"], "turbulent")
+        self.assertGreater(result.quantities["friction_factor"], 0)
+
+    def test_swamee_jain_lower_roughness_boundary(self):
+        result = calculate_darcy_friction_factor(
+            100000,
+            absolute_roughness_m=1e-7,
+            pipe_diameter_m=0.1,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["relative_roughness"],
+            1e-6,
+        )
+
+    def test_swamee_jain_upper_roughness_boundary(self):
+        result = calculate_darcy_friction_factor(
+            100000,
+            absolute_roughness_m=0.005,
+            pipe_diameter_m=0.1,
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["relative_roughness"],
+            0.05,
+        )
+
+    def test_transitional_flow_is_rejected(self):
+        for reynolds_number in (2300, 3000, 4000):
+            with self.subTest(reynolds_number=reynolds_number):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(
+                        reynolds_number,
+                        0.00001,
+                        0.1,
+                    )
+
+    def test_unsupported_turbulent_reynolds_numbers_are_rejected(self):
+        for reynolds_number in (4000.01, 4999.99, 100000001):
+            with self.subTest(reynolds_number=reynolds_number):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(
+                        reynolds_number,
+                        0.00001,
+                        0.1,
+                    )
+
+    def test_relative_roughness_below_swamee_jain_limit_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_friction_factor(
+                100000,
+                absolute_roughness_m=1e-8,
+                pipe_diameter_m=0.1,
+            )
+
+    def test_relative_roughness_above_maximum_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_friction_factor(
+                100000,
+                absolute_roughness_m=0.006,
+                pipe_diameter_m=0.1,
+            )
+
+    def test_zero_and_negative_reynolds_numbers_are_rejected(self):
+        for value in (0, -1):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(value, 0.00001, 0.1)
+
+    def test_invalid_diameter_is_rejected(self):
+        for value in (0, -0.1, True, float("nan"), float("inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(
+                        100000,
+                        0.00001,
+                        value,
+                    )
+
+    def test_invalid_absolute_roughness_is_rejected(self):
+        for value in (-0.00001, True, float("nan"), float("inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(
+                        100000,
+                        value,
+                        0.1,
+                    )
+
+    def test_invalid_reynolds_number_is_rejected(self):
+        for value in (True, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_friction_factor(
+                        value,
+                        0.00001,
+                        0.1,
+                    )
+
+    def test_relative_roughness_overflow_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_friction_factor(
+                100000,
+                absolute_roughness_m=1e308,
+                pipe_diameter_m=1e-308,
+            )
+
+    def test_result_units_are_dimensionally_consistent(self):
+        result = calculate_darcy_friction_factor(100000, 0.00001, 0.1)
+
+        self.assertEqual(
+            result.units["friction_factor"],
+            "dimensionless",
+        )
+        self.assertEqual(
+            result.units["relative_roughness"],
+            "dimensionless",
+        )
+        self.assertEqual(
+            result.units["reynolds_number"],
+            "dimensionless",
+        )
+        self.assertEqual(result.units["absolute_roughness_m"], "m")
+        self.assertEqual(result.units["pipe_diameter_m"], "m")
+
+    def test_result_documents_engineering_assumptions(self):
+        result = calculate_darcy_friction_factor(100000, 0.00001, 0.1)
+
+        assumptions = " ".join(result.assumptions).lower()
+
+        self.assertIn("darcy friction factor", assumptions)
+        self.assertIn("swamee-jain", assumptions)
+        self.assertIn("transitional flow", assumptions)
+        self.assertIn("minor losses", assumptions)
 
 class FluidResultIntegrityTests(unittest.TestCase):
 

@@ -13,6 +13,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_hydrostatic_pressure,
     calculate_reynolds_number,
     classify_flow_regime,
+    calculate_darcy_friction_factor,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -59,6 +60,11 @@ FLUID_SPECIFICATIONS = {
             minimum=0.0,
             required=False,
         ),
+    ),
+    "darcy_friction_factor": (
+        ParameterSpec("reynolds_number", numeric=True, minimum=0.0),
+        ParameterSpec("absolute_roughness_m", numeric=True, minimum=0.0),
+        ParameterSpec("pipe_diameter_m", numeric=True, minimum=0.0),
     ),
     "hydrostatic_pressure": (
         ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
@@ -139,6 +145,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "bernoulli": calculate_bernoulli,
     "reynolds_number": calculate_reynolds_number,
     "flow_regime": classify_flow_regime,
+    "darcy_friction_factor": calculate_darcy_friction_factor,
 }
 
 
@@ -151,6 +158,7 @@ FLUID_DEFAULTS = {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
         "surface_gauge_pressure_pa": 0.0,
     },
+    "darcy_friction_factor": {},
     "reynolds_number": {},
     "flow_regime": {},
     "continuity": {},
@@ -168,6 +176,10 @@ FLUID_STRICTLY_POSITIVE = {
         "density_kg_m3",
         "characteristic_diameter_m",
         "dynamic_viscosity_pa_s",
+    },
+    "darcy_friction_factor": {
+        "reynolds_number",
+        "pipe_diameter_m",
     },
     "flow_regime": set(),
     "fluid_properties": {

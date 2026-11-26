@@ -15,6 +15,49 @@ class FakeSession:
 
 class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
+    async def test_darcy_friction_factor_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "darcy_friction_factor",
+                "parameters": {
+                    "reynolds_number": 100000.0,
+                    "absolute_roughness_m": 0.00001,
+                    "pipe_diameter_m": 0.1,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["friction_factor"],
+            0.01845244530756638,
+            places=12,
+        )
+        self.assertEqual(
+            data["result"]["quantities"]["correlation"],
+            "swamee_jain_1976",
+        )
+
+    async def test_darcy_friction_factor_tool_rejects_unsupported_range(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "darcy_friction_factor",
+                "parameters": {
+                    "reynolds_number": 4500.0,
+                    "absolute_roughness_m": 0.00001,
+                    "pipe_diameter_m": 0.1,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "FAILED")
+        self.assertIsNotNone(data["error"])
+
     async def asyncSetUp(self):
         self.agent = serve.Agent.__new__(serve.Agent)
         self.agent.session = FakeSession()
@@ -673,7 +716,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_six_methods(self):
+    async def test_fluid_tool_schema_declares_seven_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -691,6 +734,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "bernoulli",
                 "reynolds_number",
                 "flow_regime",
+                "darcy_friction_factor",
             ],
         )
 

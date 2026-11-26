@@ -399,6 +399,118 @@ def verify_fluid_result(
                 "flow_regime": "classification",
             }
 
+        elif method == "darcy_friction_factor":
+            required = {
+                "reynolds_number",
+                "absolute_roughness_m",
+                "pipe_diameter_m",
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            reynolds_number = parameters["reynolds_number"]
+            absolute_roughness = parameters["absolute_roughness_m"]
+            diameter = parameters["pipe_diameter_m"]
+
+            if not (
+                is_finite_number(reynolds_number)
+                and reynolds_number > 0
+            ):
+                return _failed_report(
+                    method,
+                    "Reynolds number must be finite and positive.",
+                )
+
+            if not (
+                is_finite_number(absolute_roughness)
+                and absolute_roughness >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Absolute roughness must be finite and non-negative.",
+                )
+
+            if not (
+                is_finite_number(diameter)
+                and diameter > 0
+            ):
+                return _failed_report(
+                    method,
+                    "Pipe diameter must be finite and positive.",
+                )
+
+            relative_roughness = absolute_roughness / diameter
+
+            if not math.isfinite(relative_roughness):
+                return _failed_report(
+                    method,
+                    "Relative roughness must be finite.",
+                )
+
+            if reynolds_number < 2300:
+                # Independent fully developed laminar pipe relation.
+                friction_factor = 64.0 / reynolds_number
+                flow_regime = "laminar"
+                correlation = "laminar_64_over_re"
+
+            elif reynolds_number <= 4000:
+                return _failed_report(
+                    method,
+                    "Transitional flow is outside the supported model.",
+                )
+
+            else:
+                if not 5000 <= reynolds_number <= 1e8:
+                    return _failed_report(
+                        method,
+                        "Swamee-Jain requires Reynolds number "
+                        "between 5000 and 100000000.",
+                    )
+
+                if not 1e-6 <= relative_roughness <= 0.05:
+                    return _failed_report(
+                        method,
+                        "Swamee-Jain requires relative roughness "
+                        "between 1e-6 and 0.05.",
+                    )
+
+                # Independent Swamee-Jain calculation.
+                logarithm_argument = (
+                    relative_roughness / 3.7
+                    + 5.74 / (reynolds_number ** 0.9)
+                )
+
+                friction_factor = (
+                    0.25 / (math.log10(logarithm_argument) ** 2)
+                )
+
+                flow_regime = "turbulent"
+                correlation = "swamee_jain_1976"
+
+            expected = {
+                "reynolds_number": float(reynolds_number),
+                "absolute_roughness_m": float(absolute_roughness),
+                "pipe_diameter_m": float(diameter),
+                "relative_roughness": relative_roughness,
+                "friction_factor": friction_factor,
+                "flow_regime": flow_regime,
+                "correlation": correlation,
+            }
+
+            expected_units = {
+                "reynolds_number": "dimensionless",
+                "absolute_roughness_m": "m",
+                "pipe_diameter_m": "m",
+                "relative_roughness": "dimensionless",
+                "friction_factor": "dimensionless",
+                "flow_regime": "classification",
+                "correlation": "model",
+            }
+
         elif method == "bernoulli":
             required = {
                 "pressure1_pa",

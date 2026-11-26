@@ -13,6 +13,103 @@ from agent.verification.fluid_checks import FluidVerificationReport
 
 class FluidWorkflowTests(unittest.TestCase):
 
+    def test_darcy_friction_factor_passes_independent_verification(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            self.cases["darcy_friction_factor"],
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertTrue(report.validation.valid)
+        self.assertTrue(report.verification.passed)
+        self.assertAlmostEqual(
+            report.result.quantities["friction_factor"],
+            0.01845244530756638,
+            places=12,
+        )
+        self.assertEqual(
+            report.result.quantities["correlation"],
+            "swamee_jain_1976",
+        )
+
+    def test_darcy_laminar_zero_roughness_is_valid(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            {
+                "reynolds_number": 1000.0,
+                "absolute_roughness_m": 0.0,
+                "pipe_diameter_m": 0.1,
+            },
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertAlmostEqual(
+            report.result.quantities["friction_factor"],
+            0.064,
+        )
+        self.assertEqual(
+            report.result.quantities["flow_regime"],
+            "laminar",
+        )
+
+    def test_darcy_zero_reynolds_number_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            {
+                "reynolds_number": 0.0,
+                "absolute_roughness_m": 0.00001,
+                "pipe_diameter_m": 0.1,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "not_positive",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_darcy_zero_pipe_diameter_is_rejected(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            {
+                "reynolds_number": 100000.0,
+                "absolute_roughness_m": 0.00001,
+                "pipe_diameter_m": 0.0,
+            },
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "not_positive",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_darcy_transitional_flow_is_not_supported(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            {
+                "reynolds_number": 3000.0,
+                "absolute_roughness_m": 0.00001,
+                "pipe_diameter_m": 0.1,
+            },
+        )
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertIsNotNone(report.error)
+
+    def test_darcy_unsupported_turbulent_range_is_not_supported(self):
+        report = calculate_fluid_quantity(
+            "darcy_friction_factor",
+            {
+                "reynolds_number": 4500.0,
+                "absolute_roughness_m": 0.00001,
+                "pipe_diameter_m": 0.1,
+            },
+        )
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertIsNotNone(report.error)
+
     def test_flow_regime_classification_passes(self):
         report = calculate_fluid_quantity(
             "flow_regime",
@@ -74,6 +171,11 @@ class FluidWorkflowTests(unittest.TestCase):
         self.cases = {
             "fluid_properties": {
                 "density_kg_m3": 1000.0,
+            },
+            "darcy_friction_factor": {
+                "reynolds_number": 100000.0,
+                "absolute_roughness_m": 0.00001,
+                "pipe_diameter_m": 0.1,
             },
             "flow_regime": {
                 "reynolds_number": 3000.0,

@@ -1,5 +1,6 @@
 """Core fluid mechanics calculations using SI units and explicit assumptions."""
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,6 +9,14 @@ from agent.engineering.validation import is_finite_number
 
 STANDARD_GRAVITY_M_S2 = 9.80665
 REFERENCE_WATER_DENSITY_KG_M3 = 1000.0
+LAMINAR_REYNOLDS_MAX = 2300.0
+TRANSITIONAL_REYNOLDS_MAX = 4000.0
+
+SWAMEE_JAIN_REYNOLDS_MIN = 5000.0
+SWAMEE_JAIN_REYNOLDS_MAX = 1e8
+
+SWAMEE_JAIN_RELATIVE_ROUGHNESS_MIN = 1e-6
+SWAMEE_JAIN_RELATIVE_ROUGHNESS_MAX = 0.05
 
 
 @dataclass(frozen=True)
@@ -448,5 +457,114 @@ def classify_flow_regime(reynolds_number: float) -> FluidResult:
             "Turbulent flow occurs above Reynolds number 4000.",
             "Transition thresholds are approximate and depend on disturbances, roughness, inlet conditions, and geometry.",
             "A Reynolds number of zero is classified as laminar under this three-category model.",
+        ),
+    )
+
+
+def calculate_darcy_friction_factor(
+    reynolds_number: float,
+    absolute_roughness_m: float,
+    pipe_diameter_m: float,
+) -> FluidResult:
+    """Calculate Darcy friction factor for circular pipe flow.
+
+    Laminar flow:
+        f = 64 / Re, for 0 < Re < 2300.
+
+    Turbulent flow:
+        Swamee-Jain explicit approximation, for:
+            5000 <= Re <= 1e8
+            1e-6 <= relative roughness <= 0.05
+
+    Transitional flow and unsupported turbulent conditions are rejected.
+    """
+
+    _validate_positive(
+        reynolds_number=reynolds_number,
+        pipe_diameter_m=pipe_diameter_m,
+    )
+    _validate_non_negative(
+        absolute_roughness_m=absolute_roughness_m,
+    )
+
+    relative_roughness = absolute_roughness_m / pipe_diameter_m
+
+    if not math.isfinite(relative_roughness):
+        raise ValueError("Relative roughness must be finite.")
+
+    if reynolds_number < LAMINAR_REYNOLDS_MAX:
+        flow_regime = "laminar"
+        correlation = "laminar_64_over_re"
+        friction_factor = 64.0 / reynolds_number
+
+    elif reynolds_number <= TRANSITIONAL_REYNOLDS_MAX:
+        raise ValueError(
+            "Darcy friction factor is not calculated in the "
+            "transitional Reynolds number range."
+        )
+
+    else:
+        if not (
+            SWAMEE_JAIN_REYNOLDS_MIN
+            <= reynolds_number
+            <= SWAMEE_JAIN_REYNOLDS_MAX
+        ):
+            raise ValueError(
+                "Swamee-Jain correlation requires Reynolds number "
+                "between 5000 and 100000000."
+            )
+
+        if not (
+            SWAMEE_JAIN_RELATIVE_ROUGHNESS_MIN
+            <= relative_roughness
+            <= SWAMEE_JAIN_RELATIVE_ROUGHNESS_MAX
+        ):
+            raise ValueError(
+                "Swamee-Jain correlation requires relative roughness "
+                "between 1e-6 and 0.05."
+            )
+
+        logarithm_argument = (
+            relative_roughness / 3.7
+            + 5.74 / (reynolds_number ** 0.9)
+        )
+
+        logarithm = math.log10(logarithm_argument)
+
+        friction_factor = 0.25 / (logarithm ** 2)
+        flow_regime = "turbulent"
+        correlation = "swamee_jain_1976"
+
+    return _build_result(
+        method="darcy_friction_factor",
+        quantities={
+            "reynolds_number": float(reynolds_number),
+            "absolute_roughness_m": float(absolute_roughness_m),
+            "pipe_diameter_m": float(pipe_diameter_m),
+            "relative_roughness": relative_roughness,
+            "friction_factor": friction_factor,
+            "flow_regime": flow_regime,
+            "correlation": correlation,
+        },
+        units={
+            "reynolds_number": "dimensionless",
+            "absolute_roughness_m": "m",
+            "pipe_diameter_m": "m",
+            "relative_roughness": "dimensionless",
+            "friction_factor": "dimensionless",
+            "flow_regime": "classification",
+            "correlation": "model",
+        },
+        assumptions=(
+            "Flow occurs in a circular pipe.",
+            "Reynolds number represents the pipe cross-sectional mean flow.",
+            "The reported friction factor is the Darcy friction factor, not the Fanning friction factor.",
+            "Laminar flow uses the fully developed circular-pipe relation f = 64/Re.",
+            "Transitional flow is not modelled.",
+            "Turbulent flow uses the Swamee-Jain (1976) explicit approximation to the Colebrook equation.",
+            "Swamee-Jain is restricted to Reynolds numbers from 5000 through 1e8.",
+            "Swamee-Jain is restricted to relative roughness from 1e-6 through 0.05.",
+            "Pipe roughness is uniform and represented by an equivalent absolute roughness.",
+            "Entrance, fitting, and other minor losses are excluded.",
         ),
     )

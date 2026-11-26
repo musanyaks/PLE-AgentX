@@ -478,7 +478,8 @@ TOOLS = [
         "calculate_fluid_quantity",
         "Calculate and independently verify fluid mechanics quantities. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
-        "bernoulli, reynolds_number, flow_regime. Use SI units: density "
+        "bernoulli, reynolds_number, flow_regime, darcy_friction_factor. "
+        "Use SI units: density "
         "kg/m^3, pressure Pa, area m^2, velocity m/s, depth and head m, "
         "flow m^3/s or kg/s, characteristic_diameter_m in m, and "
         "dynamic_viscosity_pa_s in Pa*s. Reynolds number uses mean flow "
@@ -492,6 +493,15 @@ TOOLS = [
         "circular-pipe flow; actual transition depends on disturbances, "
         "roughness, inlet conditions, and geometry. A Reynolds number of "
         "zero is classified as laminar under this three-category model. "
+        "Darcy friction factor requires a positive dimensionless "
+        "reynolds_number, absolute_roughness_m in m, and pipe_diameter_m "
+        "in m. It returns the Darcy (not Fanning) friction factor, "
+        "relative roughness, flow regime, and correlation used. Laminar "
+        "flow uses f = 64/Re for Re < 2300. Transitional flow "
+        "(2300 <= Re <= 4000) is not supported. Turbulent flow uses the "
+        "Swamee-Jain correlation only for 5000 <= Re <= 1e8 and "
+        "1e-6 <= relative roughness <= 0.05; unsupported ranges are "
+        "rejected by the calculation. "
         "Hydrostatic pressure is gauge pressure; "
         "surface_gauge_pressure_pa may be signed. Bernoulli pressures are "
         "gauge pressures at a common reference, elevations may be signed, "
@@ -511,6 +521,7 @@ TOOLS = [
                 "bernoulli",
                 "reynolds_number",
                 "flow_regime",
+                "darcy_friction_factor",
             ],
         },
         parameters={
