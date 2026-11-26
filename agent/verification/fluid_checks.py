@@ -269,6 +269,63 @@ def verify_fluid_result(
                 "mass_flow_kg_s": "kg/s",
             }
 
+        elif method == "reynolds_number":
+            required = {
+                "density_kg_m3",
+                "velocity_m_s",
+                "characteristic_diameter_m",
+                "dynamic_viscosity_pa_s",
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            density = parameters["density_kg_m3"]
+            velocity = parameters["velocity_m_s"]
+            diameter = parameters["characteristic_diameter_m"]
+            viscosity = parameters["dynamic_viscosity_pa_s"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (density, diameter, viscosity)
+            ):
+                return _failed_report(
+                    method,
+                    "Density, diameter and dynamic viscosity must be finite and positive.",
+                )
+
+            if not (
+                is_finite_number(velocity) and velocity >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Velocity must be finite and non-negative.",
+                )
+
+            # Independent Reynolds-number calculation.
+            reynolds_number = (
+                density * velocity * diameter / viscosity
+            )
+
+            expected = {
+                "density_kg_m3": float(density),
+                "velocity_m_s": float(velocity),
+                "characteristic_diameter_m": float(diameter),
+                "dynamic_viscosity_pa_s": float(viscosity),
+                "reynolds_number": reynolds_number,
+            }
+
+            expected_units = {
+                "density_kg_m3": "kg/m^3",
+                "velocity_m_s": "m/s",
+                "characteristic_diameter_m": "m",
+                "dynamic_viscosity_pa_s": "Pa*s",
+                "reynolds_number": "dimensionless",
+            }
+
         elif method == "bernoulli":
             required = {
                 "pressure1_pa",

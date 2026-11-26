@@ -18,6 +18,12 @@ class FluidWorkflowTests(unittest.TestCase):
             "fluid_properties": {
                 "density_kg_m3": 1000.0,
             },
+            "reynolds_number": {
+                "density_kg_m3": 1000.0,
+                "velocity_m_s": 2.0,
+                "characteristic_diameter_m": 0.05,
+                "dynamic_viscosity_pa_s": 0.001,
+            },
             "hydrostatic_pressure": {
                 "density_kg_m3": 1000.0,
                 "depth_m": 1.0,
@@ -37,7 +43,48 @@ class FluidWorkflowTests(unittest.TestCase):
             },
         }
 
-    def test_all_four_methods_pass(self):
+    def test_reynolds_number_zero_velocity_is_valid(self):
+        report = calculate_fluid_quantity(
+            "reynolds_number",
+            {
+                "density_kg_m3": 1000.0,
+                "velocity_m_s": 0.0,
+                "characteristic_diameter_m": 0.05,
+                "dynamic_viscosity_pa_s": 0.001,
+            },
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["reynolds_number"],
+            0.0,
+        )
+
+    def test_reynolds_number_zero_density_is_rejected(self):
+        parameters = dict(self.cases["reynolds_number"])
+        parameters["density_kg_m3"] = 0.0
+
+        report = calculate_fluid_quantity("reynolds_number", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_reynolds_number_zero_diameter_is_rejected(self):
+        parameters = dict(self.cases["reynolds_number"])
+        parameters["characteristic_diameter_m"] = 0.0
+
+        report = calculate_fluid_quantity("reynolds_number", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_reynolds_number_zero_viscosity_is_rejected(self):
+        parameters = dict(self.cases["reynolds_number"])
+        parameters["dynamic_viscosity_pa_s"] = 0.0
+
+        report = calculate_fluid_quantity("reynolds_number", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_all_methods_pass(self):
         for method, parameters in self.cases.items():
             with self.subTest(method=method):
                 report = calculate_fluid_quantity(method, parameters)

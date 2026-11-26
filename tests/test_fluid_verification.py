@@ -4,16 +4,84 @@ import json
 import unittest
 from dataclasses import asdict, replace
 
+
 from agent.engineering.fluid_mechanics import (
     calculate_bernoulli,
     calculate_continuity,
     calculate_fluid_properties,
     calculate_hydrostatic_pressure,
+    calculate_reynolds_number
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
 
 class FluidVerificationTests(unittest.TestCase):
+
+
+    def test_reynolds_number_is_independently_verified(self):
+        parameters, result = self.cases["reynolds_number"]
+
+        report = verify_fluid_result(
+            "reynolds_number",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertAlmostEqual(
+            result.quantities["reynolds_number"],
+            100000.0,
+        )
+
+    def test_tampered_reynolds_number_is_rejected(self):
+        parameters, result = self.cases["reynolds_number"]
+        quantities = dict(result.quantities)
+        quantities["reynolds_number"] *= 1.5
+
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result(
+            "reynolds_number",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                not check.passed
+                for check in report.checks
+            )
+        )
+
+    def test_invalid_reynolds_inputs_are_rejected(self):
+        parameters, result = self.cases["reynolds_number"]
+
+        invalid_cases = [
+            {"density_kg_m3": 0},
+            {"velocity_m_s": -1},
+            {"characteristic_diameter_m": 0},
+            {"dynamic_viscosity_pa_s": 0},
+            {"density_kg_m3": True},
+            {"velocity_m_s": float("nan")},
+        ]
+
+        for changes in invalid_cases:
+            with self.subTest(changes=changes):
+                invalid_parameters = {
+                    **parameters,
+                    **changes,
+                }
+
+                report = verify_fluid_result(
+                    "reynolds_number",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
+
+
 
     def setUp(self):
         self.cases = {
@@ -67,9 +135,23 @@ class FluidVerificationTests(unittest.TestCase):
                     head_loss_m=0.5,
                 ),
             ),
+            "reynolds_number": (
+                {
+                    "density_kg_m3": 1000,
+                    "velocity_m_s": 2,
+                    "characteristic_diameter_m": 0.05,
+                    "dynamic_viscosity_pa_s": 0.001,
+                },
+                calculate_reynolds_number(
+                    density_kg_m3=1000,
+                    velocity_m_s=2,
+                    characteristic_diameter_m=0.05,
+                    dynamic_viscosity_pa_s=0.001,
+                ),
+            ),
         }
 
-    def test_all_four_methods_pass_independent_verification(self):
+    def test_all_methods_pass_independent_verification(self):
         for method, (parameters, result) in self.cases.items():
             with self.subTest(method=method):
                 report = verify_fluid_result(

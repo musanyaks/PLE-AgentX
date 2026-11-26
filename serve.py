@@ -476,18 +476,24 @@ TOOLS = [
     ),
     tool(
         "calculate_fluid_quantity",
-        "Calculate and independently verify basic fluid mechanics quantities. "
+        "Calculate and independently verify fluid mechanics quantities. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
-        "bernoulli. Use SI units: density kg/m^3, pressure Pa, area m^2, "
-        "velocity m/s, depth and head m, flow m^3/s or kg/s. Hydrostatic "
-        "pressure is gauge pressure; surface_gauge_pressure_pa may be signed. "
-        "Bernoulli pressures are gauge pressures at a common reference, "
-        "elevations may be signed, and velocities are non-negative speeds. "
-        "Bernoulli uses the extended head equation: pump head adds energy, "
-        "while turbine head and head loss subtract energy. Gravity defaults "
-        "to 9.80665 m/s^2. These calculations assume the stated idealized "
-        "models and do not perform pipe-network design, transient flow "
-        "analysis, cavitation analysis, or hydraulic code compliance.",
+        "bernoulli, reynolds_number. Use SI units: density kg/m^3, "
+        "pressure Pa, area m^2, velocity m/s, depth and head m, "
+        "flow m^3/s or kg/s, characteristic_diameter_m in m, and "
+        "dynamic_viscosity_pa_s in Pa*s. Reynolds number uses mean flow "
+        "velocity, characteristic length (internal diameter for circular "
+        "pipes), and dynamic viscosity, not kinematic viscosity. It returns "
+        "a dimensionless value and does not independently classify flow "
+        "regime. Hydrostatic pressure is gauge pressure; "
+        "surface_gauge_pressure_pa may be signed. Bernoulli pressures are "
+        "gauge pressures at a common reference, elevations may be signed, "
+        "and velocities are non-negative speeds. Bernoulli uses the extended "
+        "head equation: pump head adds energy, while turbine head and head "
+        "loss subtract energy. Gravity defaults to 9.80665 m/s^2. These "
+        "calculations assume the stated idealized models and do not perform "
+        "pipe-network design, transient flow analysis, cavitation analysis, "
+        "or hydraulic code compliance.",
         ["method", "parameters"],
         method={
             "type": "string",
@@ -496,6 +502,7 @@ TOOLS = [
                 "hydrostatic_pressure",
                 "continuity",
                 "bernoulli",
+                "reynolds_number",
             ],
         },
         parameters={

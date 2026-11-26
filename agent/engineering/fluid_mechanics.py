@@ -346,3 +346,63 @@ def calculate_bernoulli(
             "Cavitation, compressibility and multiphase effects are not assessed.",
         ),
     )
+
+
+def calculate_reynolds_number(
+    density_kg_m3: float,
+    velocity_m_s: float,
+    characteristic_diameter_m: float,
+    dynamic_viscosity_pa_s: float,
+) -> FluidResult:
+    """Calculate Reynolds number for internal flow.
+
+    Re = rho * V * D / mu
+
+    The result is dimensionless. Velocity is the mean flow speed,
+    diameter is the characteristic length, and viscosity is dynamic
+    viscosity (not kinematic viscosity).
+    """
+
+    _validate_positive(
+        density_kg_m3=density_kg_m3,
+        characteristic_diameter_m=characteristic_diameter_m,
+        dynamic_viscosity_pa_s=dynamic_viscosity_pa_s,
+    )
+    _validate_non_negative(velocity_m_s=velocity_m_s)
+
+    reynolds_number = (
+        density_kg_m3
+        * velocity_m_s
+        * characteristic_diameter_m
+        / dynamic_viscosity_pa_s
+    )
+
+    return _build_result(
+        method="reynolds_number",
+        quantities={
+            "density_kg_m3": float(density_kg_m3),
+            "velocity_m_s": float(velocity_m_s),
+            "characteristic_diameter_m": float(
+                characteristic_diameter_m
+            ),
+            "dynamic_viscosity_pa_s": float(
+                dynamic_viscosity_pa_s
+            ),
+            "reynolds_number": reynolds_number,
+        },
+        units={
+            "density_kg_m3": "kg/m^3",
+            "velocity_m_s": "m/s",
+            "characteristic_diameter_m": "m",
+            "dynamic_viscosity_pa_s": "Pa*s",
+            "reynolds_number": "dimensionless",
+        },
+        assumptions=(
+            "Density and dynamic viscosity are uniform and constant.",
+            "Velocity is the cross-sectional mean flow speed.",
+            "Characteristic diameter is the internal pipe diameter for circular pipe flow.",
+            "The calculation uses dynamic viscosity, not kinematic viscosity.",
+            "The result is a dimensionless Reynolds number.",
+            "The calculation does not independently determine flow regime.",
+        ),
+    )

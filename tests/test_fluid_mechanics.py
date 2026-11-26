@@ -9,6 +9,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_continuity,
     calculate_fluid_properties,
     calculate_hydrostatic_pressure,
+    calculate_reynolds_number,
 )
 
 
@@ -427,11 +428,98 @@ class BernoulliTests(unittest.TestCase):
             )
 
 
+class ReynoldsNumberTests(unittest.TestCase):
+
+    def test_water_pipe_flow_reynolds_number(self):
+        result = calculate_reynolds_number(
+            density_kg_m3=1000.0,
+            velocity_m_s=2.0,
+            characteristic_diameter_m=0.05,
+            dynamic_viscosity_pa_s=0.001,
+        )
+
+        self.assertEqual(result.method, "reynolds_number")
+        self.assertAlmostEqual(
+            result.quantities["reynolds_number"],
+            100000.0,
+        )
+        self.assertEqual(
+            result.units["reynolds_number"],
+            "dimensionless",
+        )
+
+    def test_zero_velocity_gives_zero_reynolds_number(self):
+        result = calculate_reynolds_number(
+            density_kg_m3=1000.0,
+            velocity_m_s=0.0,
+            characteristic_diameter_m=0.05,
+            dynamic_viscosity_pa_s=0.001,
+        )
+
+        self.assertEqual(
+            result.quantities["reynolds_number"],
+            0.0,
+        )
+
+    def test_reynolds_number_scales_with_velocity(self):
+        slow = calculate_reynolds_number(1000, 1, 0.05, 0.001)
+        fast = calculate_reynolds_number(1000, 2, 0.05, 0.001)
+
+        self.assertAlmostEqual(
+            fast.quantities["reynolds_number"],
+            2 * slow.quantities["reynolds_number"],
+        )
+
+    def test_reynolds_number_scales_with_diameter(self):
+        small = calculate_reynolds_number(1000, 2, 0.025, 0.001)
+        large = calculate_reynolds_number(1000, 2, 0.05, 0.001)
+
+        self.assertAlmostEqual(
+            large.quantities["reynolds_number"],
+            2 * small.quantities["reynolds_number"],
+        )
+
+    def test_zero_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(0, 2, 0.05, 0.001)
+
+    def test_zero_diameter_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(1000, 2, 0, 0.001)
+
+    def test_zero_viscosity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(1000, 2, 0.05, 0)
+
+    def test_negative_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(1000, -2, 0.05, 0.001)
+
+    def test_boolean_input_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(True, 2, 0.05, 0.001)
+
+    def test_non_finite_input_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_reynolds_number(
+                1000, float("inf"), 0.05, 0.001
+            )
+
+    def test_overflow_is_not_silent(self):
+        with self.assertRaises((ArithmeticError, OverflowError)):
+            calculate_reynolds_number(
+                density_kg_m3=1e308,
+                velocity_m_s=1e308,
+                characteristic_diameter_m=1e308,
+                dynamic_viscosity_pa_s=1e-308,
+            )
+
 class FluidResultIntegrityTests(unittest.TestCase):
 
     def test_all_results_are_json_serializable(self):
         results = [
             calculate_fluid_properties(1000),
+            calculate_reynolds_number(1000, 2, 0.05, 0.001),
             calculate_hydrostatic_pressure(1000, 2),
             calculate_continuity(0.01, 2, 1000),
             calculate_bernoulli(
@@ -450,6 +538,7 @@ class FluidResultIntegrityTests(unittest.TestCase):
     def test_result_assumptions_are_documented(self):
         results = [
             calculate_fluid_properties(1000),
+            calculate_reynolds_number(1000, 2, 0.05, 0.001),
             calculate_hydrostatic_pressure(1000, 2),
             calculate_continuity(0.01, 2, 1000),
             calculate_bernoulli(

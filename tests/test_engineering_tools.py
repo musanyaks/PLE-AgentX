@@ -653,7 +653,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_four_methods(self):
+    async def test_fluid_tool_schema_declares_five_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -669,6 +669,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "hydrostatic_pressure",
                 "continuity",
                 "bernoulli",
+                "reynolds_number",
             ],
         )
 
