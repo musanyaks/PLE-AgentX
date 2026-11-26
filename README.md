@@ -6,13 +6,25 @@
   <strong>Engineering Intelligence | Computational Workflows | Independent Verification</strong>
 </p>
 
+
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/Engineering-5%20Disciplines-orange" alt="Five engineering disciplines">
-  <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent verification">
-  <img src="https://img.shields.io/badge/Tests-434%20Passing-brightgreen" alt="434 passing tests">
-  <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active development">
+  <a href="#technology-stack">
+    <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python" alt="Python 3.12 — Technology Stack">
+  </a>
+  <a href="#engineering-modules">
+    <img src="https://img.shields.io/badge/Engineering-5%20Disciplines-orange" alt="Five Engineering Disciplines">
+  </a>
+  <a href="#verification-and-quality-control">
+    <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent Verification">
+  </a>
+  <a href="#testing-and-validation">
+    <img src="https://img.shields.io/badge/Tests-615%20Passing-brightgreen" alt="615 Passing Tests">
+  </a>
+  <a href="#development-status">
+    <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
+  </a>
 </p>
+
 
 PLE-AgentX is an engineering-focused AI agent developed for Google's **Physical Engineering's Last Exam (PLE)**.
 
@@ -243,7 +255,8 @@ Implemented modules:
 - `agent/engineering/fluid_workflow.py`
 - `agent/verification/fluid_checks.py`
 
-Four supported calculation methods:
+
+Seven supported calculation methods:
 
 | Method | Supported calculations |
 |---|---|
@@ -251,6 +264,10 @@ Four supported calculation methods:
 | Hydrostatic pressure | Gauge pressure at a specified fluid depth |
 | Continuity | Volumetric flow rate and mass flow rate |
 | Bernoulli equation | Downstream pressure using velocity, elevation, pump head, turbine head, and head loss |
+| Reynolds number | Dimensionless flow characterization |
+| Flow regime | Laminar, transitional, and turbulent classification |
+| Darcy friction factor | Laminar friction factor and turbulent Swamee–Jain correlation |
+
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
 
@@ -460,11 +477,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 434 tests
+Ran 615 tests
 OK
 ```
 
-Recorded during the 25 November 2026 development session, after integrating fluid mechanics.
+Recorded during the 26 November 2026 development session, after integrating fluid mechanics.
 
 Additional checks:
 
@@ -496,7 +513,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 434 passing |
+| Automated regression tests | 615 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
