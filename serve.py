@@ -478,7 +478,8 @@ TOOLS = [
         "calculate_fluid_quantity",
         "Calculate and independently verify fluid mechanics quantities. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
-        "bernoulli, reynolds_number, flow_regime, darcy_friction_factor. "
+        "bernoulli, reynolds_number, flow_regime, darcy_friction_factor, "
+        "darcy_weisbach_head_loss. "
         "Use SI units: density "
         "kg/m^3, pressure Pa, area m^2, velocity m/s, depth and head m, "
         "flow m^3/s or kg/s, characteristic_diameter_m in m, and "
@@ -502,6 +503,15 @@ TOOLS = [
         "Swamee-Jain correlation only for 5000 <= Re <= 1e8 and "
         "1e-6 <= relative roughness <= 0.05; unsupported ranges are "
         "rejected by the calculation. "
+        "Darcy-Weisbach head loss requires a positive dimensionless "
+        "darcy_friction_factor (Darcy, not Fanning), positive "
+        "pipe_length_m, pipe_diameter_m, and density_kg_m3, and "
+        "non-negative mean velocity_m_s. gravity_m_s2 defaults to "
+        "9.80665 m/s^2. It returns friction_head_loss_m and "
+        "pressure_drop_pa for steady incompressible flow in a straight, "
+        "circular, constant-diameter pipe. The friction factor is supplied "
+        "by the caller and is not recalculated. This method excludes "
+        "minor losses, elevation changes, and pump or turbine effects. "
         "Hydrostatic pressure is gauge pressure; "
         "surface_gauge_pressure_pa may be signed. Bernoulli pressures are "
         "gauge pressures at a common reference, elevations may be signed, "
@@ -522,6 +532,7 @@ TOOLS = [
                 "reynolds_number",
                 "flow_regime",
                 "darcy_friction_factor",
+                "darcy_weisbach_head_loss",
             ],
         },
         parameters={

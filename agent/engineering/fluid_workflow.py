@@ -14,6 +14,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_reynolds_number,
     classify_flow_regime,
     calculate_darcy_friction_factor,
+    calculate_darcy_weisbach_head_loss,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -56,6 +57,23 @@ FLUID_SPECIFICATIONS = {
         ),
         ParameterSpec(
             "reference_density_kg_m3",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "darcy_weisbach_head_loss": (
+        ParameterSpec(
+            "darcy_friction_factor",
+            numeric=True,
+            minimum=0.0,
+        ),
+        ParameterSpec("pipe_length_m", numeric=True, minimum=0.0),
+        ParameterSpec("pipe_diameter_m", numeric=True, minimum=0.0),
+        ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
             numeric=True,
             minimum=0.0,
             required=False,
@@ -146,6 +164,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "reynolds_number": calculate_reynolds_number,
     "flow_regime": classify_flow_regime,
     "darcy_friction_factor": calculate_darcy_friction_factor,
+    "darcy_weisbach_head_loss": calculate_darcy_weisbach_head_loss,
 }
 
 
@@ -157,6 +176,9 @@ FLUID_DEFAULTS = {
     "hydrostatic_pressure": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
         "surface_gauge_pressure_pa": 0.0,
+    },
+    "darcy_weisbach_head_loss": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
     },
     "darcy_friction_factor": {},
     "reynolds_number": {},
@@ -176,6 +198,13 @@ FLUID_STRICTLY_POSITIVE = {
         "density_kg_m3",
         "characteristic_diameter_m",
         "dynamic_viscosity_pa_s",
+    },
+    "darcy_weisbach_head_loss": {
+        "darcy_friction_factor",
+        "pipe_length_m",
+        "pipe_diameter_m",
+        "density_kg_m3",
+        "gravity_m_s2",
     },
     "darcy_friction_factor": {
         "reynolds_number",

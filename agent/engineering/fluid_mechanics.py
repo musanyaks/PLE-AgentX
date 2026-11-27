@@ -568,3 +568,81 @@ def calculate_darcy_friction_factor(
             "Entrance, fitting, and other minor losses are excluded.",
         ),
     )
+
+
+def calculate_darcy_weisbach_head_loss(
+    darcy_friction_factor: float,
+    pipe_length_m: float,
+    pipe_diameter_m: float,
+    velocity_m_s: float,
+    density_kg_m3: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+) -> FluidResult:
+    """Calculate straight-pipe Darcy-Weisbach friction head and pressure loss.
+
+    The Darcy friction factor is supplied by the caller. It is not
+    recalculated here.
+
+    Friction head loss:
+        h_f = f_D * (L / D) * (V^2 / (2 * g))
+
+    Pressure drop:
+        delta_p = rho * g * h_f
+
+    Entrance, fitting, and other minor losses are excluded.
+    """
+
+    _validate_positive(
+        darcy_friction_factor=darcy_friction_factor,
+        pipe_length_m=pipe_length_m,
+        pipe_diameter_m=pipe_diameter_m,
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+    )
+    _validate_non_negative(
+        velocity_m_s=velocity_m_s,
+    )
+
+    friction_head_loss = (
+        darcy_friction_factor
+        * (pipe_length_m / pipe_diameter_m)
+        * (velocity_m_s * velocity_m_s)
+        / (2.0 * gravity_m_s2)
+    )
+
+    pressure_drop = density_kg_m3 * gravity_m_s2 * friction_head_loss
+
+    return _build_result(
+        method="darcy_weisbach_head_loss",
+        quantities={
+            "darcy_friction_factor": float(darcy_friction_factor),
+            "pipe_length_m": float(pipe_length_m),
+            "pipe_diameter_m": float(pipe_diameter_m),
+            "velocity_m_s": float(velocity_m_s),
+            "density_kg_m3": float(density_kg_m3),
+            "gravity_m_s2": float(gravity_m_s2),
+            "friction_head_loss_m": friction_head_loss,
+            "pressure_drop_pa": pressure_drop,
+        },
+        units={
+            "darcy_friction_factor": "dimensionless",
+            "pipe_length_m": "m",
+            "pipe_diameter_m": "m",
+            "velocity_m_s": "m/s",
+            "density_kg_m3": "kg/m^3",
+            "gravity_m_s2": "m/s^2",
+            "friction_head_loss_m": "m",
+            "pressure_drop_pa": "Pa",
+        },
+        assumptions=(
+            "Flow occurs in a straight, circular, constant-diameter pipe.",
+            "The supplied friction factor is the Darcy friction factor, not the Fanning friction factor.",
+            "The supplied velocity is the cross-sectional mean flow velocity.",
+            "The friction factor is treated as constant over the pipe length.",
+            "The fluid density and gravitational acceleration are constant.",
+            "The calculation represents distributed pipe friction loss only.",
+            "Entrance, exit, valve, bend, fitting, and other minor losses are excluded.",
+            "Elevation changes and pump or turbine effects are excluded.",
+            "The flow is treated as steady and incompressible.",
+        ),
+    )

@@ -12,6 +12,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_reynolds_number,
     classify_flow_regime,
     calculate_darcy_friction_factor,
+    calculate_darcy_weisbach_head_loss,
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
@@ -367,6 +368,24 @@ class FluidVerificationTests(unittest.TestCase):
                 },
                 calculate_fluid_properties(1000),
             ),
+            "darcy_weisbach_head_loss": (
+                {
+                    "darcy_friction_factor": 0.02,
+                    "pipe_length_m": 10.0,
+                    "pipe_diameter_m": 0.1,
+                    "velocity_m_s": 2.0,
+                    "density_kg_m3": 1000.0,
+                    "gravity_m_s2": 9.80665,
+                },
+                calculate_darcy_weisbach_head_loss(
+                    darcy_friction_factor=0.02,
+                    pipe_length_m=10.0,
+                    pipe_diameter_m=0.1,
+                    velocity_m_s=2.0,
+                    density_kg_m3=1000.0,
+                    gravity_m_s2=9.80665,
+                ),
+            ),
             "darcy_friction_factor": (
                 {
                     "reynolds_number": 100000,
@@ -442,6 +461,66 @@ class FluidVerificationTests(unittest.TestCase):
                 ),
             ),
         }
+
+    def test_darcy_weisbach_head_loss_is_independently_verified(self):
+        parameters, result = self.cases["darcy_weisbach_head_loss"]
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(report.checks)
+        self.assertTrue(
+            all(check.passed for check in report.checks)
+        )
+
+    def test_tampered_darcy_weisbach_outputs_are_rejected(self):
+        parameters, result = self.cases["darcy_weisbach_head_loss"]
+
+        for quantity in (
+            "friction_head_loss_m",
+            "pressure_drop_pa",
+        ):
+            with self.subTest(quantity=quantity):
+                tampered_result = replace(
+                    result,
+                    quantities={
+                        **result.quantities,
+                        quantity: result.quantities[quantity] + 1.0,
+                    },
+                )
+
+                report = verify_fluid_result(
+                    "darcy_weisbach_head_loss",
+                    parameters,
+                    tampered_result,
+                )
+
+                self.assertFalse(report.passed)
+
+    def test_darcy_weisbach_missing_and_extra_parameters_are_rejected(self):
+        parameters, result = self.cases["darcy_weisbach_head_loss"]
+
+        missing = dict(parameters)
+        missing.pop("pipe_diameter_m")
+
+        extra = {
+            **parameters,
+            "unexpected": 123,
+        }
+
+        for invalid_parameters in (missing, extra):
+            with self.subTest(parameters=invalid_parameters):
+                report = verify_fluid_result(
+                    "darcy_weisbach_head_loss",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
 
     def test_all_methods_pass_independent_verification(self):
         for method, (parameters, result) in self.cases.items():

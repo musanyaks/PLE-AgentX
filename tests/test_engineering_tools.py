@@ -58,6 +58,35 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["status"], "FAILED")
         self.assertIsNotNone(data["error"])
 
+    async def test_darcy_weisbach_head_loss_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "darcy_weisbach_head_loss",
+                "parameters": {
+                    "darcy_friction_factor": 0.02,
+                    "pipe_length_m": 10.0,
+                    "pipe_diameter_m": 0.1,
+                    "velocity_m_s": 2.0,
+                    "density_kg_m3": 1000.0,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["friction_head_loss_m"],
+            0.407885,
+            places=5,
+        )
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["pressure_drop_pa"],
+            4000.0,
+            places=8,
+        )
+
     async def asyncSetUp(self):
         self.agent = serve.Agent.__new__(serve.Agent)
         self.agent.session = FakeSession()
@@ -716,7 +745,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_seven_methods(self):
+    async def test_fluid_tool_schema_declares_eight_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -735,6 +764,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "reynolds_number",
                 "flow_regime",
                 "darcy_friction_factor",
+                "darcy_weisbach_head_loss",
             ],
         )
 

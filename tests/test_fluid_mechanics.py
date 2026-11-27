@@ -12,6 +12,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_reynolds_number,
     classify_flow_regime,
     calculate_darcy_friction_factor,
+    calculate_darcy_weisbach_head_loss,
 )
 
 
@@ -830,5 +831,163 @@ class FlowRegimeClassificationTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     classify_flow_regime(value)
+
+
+class DarcyWeisbachHeadLossTests(unittest.TestCase):
+
+    def test_standard_pipe_head_loss_and_pressure_drop(self):
+        result = calculate_darcy_weisbach_head_loss(
+            darcy_friction_factor=0.02,
+            pipe_length_m=100.0,
+            pipe_diameter_m=0.1,
+            velocity_m_s=2.0,
+            density_kg_m3=1000.0,
+        )
+
+        expected_head_loss = (
+            0.02 * (100.0 / 0.1) * (2.0 ** 2)
+            / (2.0 * 9.80665)
+        )
+
+        self.assertEqual(result.method, "darcy_weisbach_head_loss")
+        self.assertAlmostEqual(
+            result.quantities["friction_head_loss_m"],
+            expected_head_loss,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            result.quantities["pressure_drop_pa"],
+            40000.0,
+            places=8,
+        )
+
+    def test_zero_velocity_produces_zero_losses(self):
+        result = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 0.0, 1000.0
+        )
+
+        self.assertEqual(
+            result.quantities["friction_head_loss_m"], 0.0
+        )
+        self.assertEqual(
+            result.quantities["pressure_drop_pa"], 0.0
+        )
+
+    def test_pressure_drop_scales_with_density(self):
+        first = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 2.0, 1000.0
+        )
+        second = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 2.0, 2000.0
+        )
+
+        self.assertAlmostEqual(
+            second.quantities["pressure_drop_pa"],
+            2.0 * first.quantities["pressure_drop_pa"],
+        )
+
+    def test_head_loss_scales_with_pipe_length(self):
+        first = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 2.0, 1000.0
+        )
+        second = calculate_darcy_weisbach_head_loss(
+            0.02, 200.0, 0.1, 2.0, 1000.0
+        )
+
+        self.assertAlmostEqual(
+            second.quantities["friction_head_loss_m"],
+            2.0 * first.quantities["friction_head_loss_m"],
+        )
+
+    def test_head_loss_scales_with_square_of_velocity(self):
+        first = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 2.0, 1000.0
+        )
+        second = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 4.0, 1000.0
+        )
+
+        self.assertAlmostEqual(
+            second.quantities["friction_head_loss_m"],
+            4.0 * first.quantities["friction_head_loss_m"],
+        )
+
+    def test_custom_gravity_is_used(self):
+        result = calculate_darcy_weisbach_head_loss(
+            0.02, 100.0, 0.1, 2.0, 1000.0,
+            gravity_m_s2=9.81,
+        )
+
+        expected = (
+            0.02 * (100.0 / 0.1) * (2.0 ** 2)
+            / (2.0 * 9.81)
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["friction_head_loss_m"],
+            expected,
+        )
+
+    def test_negative_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 100.0, 0.1, -2.0, 1000.0
+            )
+
+    def test_zero_friction_factor_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.0, 100.0, 0.1, 2.0, 1000.0
+            )
+
+    def test_zero_pipe_length_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 0.0, 0.1, 2.0, 1000.0
+            )
+
+    def test_zero_pipe_diameter_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 100.0, 0.0, 2.0, 1000.0
+            )
+
+    def test_zero_density_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 100.0, 0.1, 2.0, 0.0
+            )
+
+    def test_zero_gravity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 100.0, 0.1, 2.0, 1000.0,
+                gravity_m_s2=0.0,
+            )
+
+    def test_boolean_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_darcy_weisbach_head_loss(
+                0.02, 100.0, 0.1, True, 1000.0
+            )
+
+    def test_non_finite_velocity_is_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_darcy_weisbach_head_loss(
+                        0.02, 100.0, 0.1, value, 1000.0
+                    )
+
+    def test_overflowing_result_is_rejected(self):
+        with self.assertRaises(ArithmeticError):
+            calculate_darcy_weisbach_head_loss(
+                darcy_friction_factor=1e308,
+                pipe_length_m=1e308,
+                pipe_diameter_m=1e-308,
+                velocity_m_s=1e308,
+                density_kg_m3=1000.0,
+            )
+
 if __name__ == "__main__":
     unittest.main()

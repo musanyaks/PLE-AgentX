@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent Verification">
   </a>
   <a href="#testing-and-validation">
-    <img src="https://img.shields.io/badge/Tests-615%20Passing-brightgreen" alt="615 Passing Tests">
+    <img src="https://img.shields.io/badge/Tests-638%20Passing-brightgreen" alt="638 Passing Tests">
   </a>
   <a href="#development-status">
     <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
@@ -35,7 +35,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, mechanical, and basic fluid mechanics calculation foundations are implemented and integrated into the agent. Broader engineering capabilities and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, basic fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Extended fluid mechanics, broader engineering capabilities, and official competition evaluation remain in progress.
 
 ---
 
@@ -259,7 +259,7 @@ Implemented modules:
 - `agent/verification/fluid_checks.py`
 
 
-Seven supported calculation methods:
+Eight supported calculation methods:
 
 | Method | Supported calculations |
 |---|---|
@@ -270,6 +270,7 @@ Seven supported calculation methods:
 | Reynolds number | Dimensionless flow characterization |
 | Flow regime | Laminar, transitional, and turbulent classification |
 | Darcy friction factor | Laminar friction factor and turbulent Swamee–Jain correlation |
+| Darcy–Weisbach head loss | Straight-pipe friction head loss and pressure drop |
 
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
@@ -480,11 +481,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 615 tests
+Ran 638 tests
 OK
 ```
 
-Recorded during the 26 November 2026 development session, after integrating fluid mechanics.
+Recorded during the 27 November 2026 development session, after integrating fluid mechanics.
 
 Additional checks:
 
@@ -516,7 +517,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 615 passing |
+| Automated regression tests | 638 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -544,7 +545,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 
 - [x] Basic fluid mechanics calculations and verification.
 - [ ] Extended fluid mechanics and pipe-network analysis.
-- [ ] Thermodynamics and heat transfer.
+- [x] Thermodynamics and heat transfer.
 - [ ] HVAC engineering.
 - [ ] Pump and piping calculations.
 - [ ] Expanded structural analysis.

@@ -511,6 +511,97 @@ def verify_fluid_result(
                 "correlation": "model",
             }
 
+
+        elif method == "darcy_weisbach_head_loss":
+            required = {
+                "darcy_friction_factor",
+                "pipe_length_m",
+                "pipe_diameter_m",
+                "velocity_m_s",
+                "density_kg_m3",
+                "gravity_m_s2",
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            friction_factor = parameters["darcy_friction_factor"]
+            length = parameters["pipe_length_m"]
+            diameter = parameters["pipe_diameter_m"]
+            velocity = parameters["velocity_m_s"]
+            density = parameters["density_kg_m3"]
+            gravity = parameters["gravity_m_s2"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (
+                    friction_factor,
+                    length,
+                    diameter,
+                    density,
+                    gravity,
+                )
+            ):
+                return _failed_report(
+                    method,
+                    "Friction factor, pipe dimensions, density and gravity "
+                    "must be finite and positive.",
+                )
+
+            if not (
+                is_finite_number(velocity)
+                and velocity >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Mean velocity must be finite and non-negative.",
+                )
+
+            # Independent Darcy-Weisbach calculation.
+            friction_head_loss = (
+                friction_factor
+                * (length / diameter)
+                * (velocity ** 2)
+                / (2.0 * gravity)
+            )
+
+            # Independent pressure-drop calculation.
+            pressure_drop = density * gravity * friction_head_loss
+
+            if not all(
+                math.isfinite(value)
+                for value in (friction_head_loss, pressure_drop)
+            ):
+                return _failed_report(
+                    method,
+                    "Independent head-loss or pressure-drop result is non-finite.",
+                )
+
+            expected = {
+                "darcy_friction_factor": float(friction_factor),
+                "pipe_length_m": float(length),
+                "pipe_diameter_m": float(diameter),
+                "velocity_m_s": float(velocity),
+                "density_kg_m3": float(density),
+                "gravity_m_s2": float(gravity),
+                "friction_head_loss_m": friction_head_loss,
+                "pressure_drop_pa": pressure_drop,
+            }
+
+            expected_units = {
+                "darcy_friction_factor": "dimensionless",
+                "pipe_length_m": "m",
+                "pipe_diameter_m": "m",
+                "velocity_m_s": "m/s",
+                "density_kg_m3": "kg/m^3",
+                "gravity_m_s2": "m/s^2",
+                "friction_head_loss_m": "m",
+                "pressure_drop_pa": "Pa",
+            }
+
         elif method == "bernoulli":
             required = {
                 "pressure1_pa",

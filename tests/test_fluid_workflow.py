@@ -167,9 +167,113 @@ class FluidWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "REJECTED")
 
+    def test_darcy_weisbach_head_loss_passes_independent_verification(self):
+        report = calculate_fluid_quantity(
+            "darcy_weisbach_head_loss",
+            self.cases["darcy_weisbach_head_loss"],
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertTrue(report.validation.valid)
+        self.assertTrue(report.verification.passed)
+        self.assertAlmostEqual(
+            report.result.quantities["friction_head_loss_m"],
+            0.407885,
+            places=5,
+        )
+        self.assertAlmostEqual(
+            report.result.quantities["pressure_drop_pa"],
+            4000.0,
+            places=6,
+        )
+        self.assertAlmostEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.80665,
+            places=8,
+        )
+
+    def test_darcy_weisbach_explicit_gravity_is_respected(self):
+        parameters = {
+            **self.cases["darcy_weisbach_head_loss"],
+            "gravity_m_s2": 9.81,
+        }
+
+        report = calculate_fluid_quantity(
+            "darcy_weisbach_head_loss",
+            parameters,
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertAlmostEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.81,
+        )
+
+    def test_darcy_weisbach_zero_velocity_is_valid(self):
+        parameters = {
+            **self.cases["darcy_weisbach_head_loss"],
+            "velocity_m_s": 0.0,
+        }
+
+        report = calculate_fluid_quantity(
+            "darcy_weisbach_head_loss",
+            parameters,
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["friction_head_loss_m"],
+            0.0,
+        )
+        self.assertEqual(
+            report.result.quantities["pressure_drop_pa"],
+            0.0,
+        )
+
+    def test_darcy_weisbach_non_positive_required_inputs_are_rejected(self):
+        positive_parameters = (
+            "darcy_friction_factor",
+            "pipe_length_m",
+            "pipe_diameter_m",
+            "density_kg_m3",
+        )
+
+        for parameter in positive_parameters:
+            with self.subTest(parameter=parameter):
+                parameters = dict(
+                    self.cases["darcy_weisbach_head_loss"]
+                )
+                parameters[parameter] = 0.0
+
+                report = calculate_fluid_quantity(
+                    "darcy_weisbach_head_loss",
+                    parameters,
+                )
+
+                self.assertEqual(report.status, "REJECTED")
+
+        parameters = {
+            **self.cases["darcy_weisbach_head_loss"],
+            "gravity_m_s2": 0.0,
+        }
+
+        report = calculate_fluid_quantity(
+            "darcy_weisbach_head_loss",
+            parameters,
+        )
+
+        self.assertEqual(report.status, "REJECTED")
+
     def setUp(self):
         self.cases = {
             "fluid_properties": {
+                "density_kg_m3": 1000.0,
+            },
+            "darcy_weisbach_head_loss": {
+                "darcy_friction_factor": 0.02,
+                "pipe_length_m": 10.0,
+                "pipe_diameter_m": 0.1,
+                "velocity_m_s": 2.0,
                 "density_kg_m3": 1000.0,
             },
             "darcy_friction_factor": {
