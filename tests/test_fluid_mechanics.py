@@ -13,6 +13,7 @@ from agent.engineering.fluid_mechanics import (
     classify_flow_regime,
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
+    calculate_minor_head_loss,
 )
 
 
@@ -989,5 +990,176 @@ class DarcyWeisbachHeadLossTests(unittest.TestCase):
                 density_kg_m3=1000.0,
             )
 
+
+class MinorHeadLossTests(unittest.TestCase):
+
+    def test_standard_minor_head_loss_and_pressure_drop(self):
+        result = calculate_minor_head_loss(
+            loss_coefficient=2.5,
+            velocity_m_s=3.0,
+            density_kg_m3=1000.0,
+        )
+
+        expected_head_loss = (
+            2.5 * (3.0 ** 2) / (2.0 * 9.80665)
+        )
+
+        self.assertEqual(result.method, "minor_head_loss")
+        self.assertAlmostEqual(
+            result.quantities["minor_head_loss_m"],
+            expected_head_loss,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            result.quantities["pressure_drop_pa"],
+            11250.0,
+            places=8,
+        )
+
+    def test_zero_loss_coefficient_produces_zero_losses(self):
+        result = calculate_minor_head_loss(
+            loss_coefficient=0.0,
+            velocity_m_s=3.0,
+            density_kg_m3=1000.0,
+        )
+
+        self.assertEqual(result.quantities["minor_head_loss_m"], 0.0)
+        self.assertEqual(result.quantities["pressure_drop_pa"], 0.0)
+
+    def test_zero_velocity_produces_zero_losses(self):
+        result = calculate_minor_head_loss(
+            loss_coefficient=2.5,
+            velocity_m_s=0.0,
+            density_kg_m3=1000.0,
+        )
+
+        self.assertEqual(result.quantities["minor_head_loss_m"], 0.0)
+        self.assertEqual(result.quantities["pressure_drop_pa"], 0.0)
+
+    def test_head_loss_scales_linearly_with_loss_coefficient(self):
+        first = calculate_minor_head_loss(1.0, 3.0, 1000.0)
+        second = calculate_minor_head_loss(2.0, 3.0, 1000.0)
+
+        self.assertAlmostEqual(
+            second.quantities["minor_head_loss_m"],
+            2.0 * first.quantities["minor_head_loss_m"],
+        )
+
+    def test_head_loss_scales_with_square_of_velocity(self):
+        first = calculate_minor_head_loss(2.5, 2.0, 1000.0)
+        second = calculate_minor_head_loss(2.5, 4.0, 1000.0)
+
+        self.assertAlmostEqual(
+            second.quantities["minor_head_loss_m"],
+            4.0 * first.quantities["minor_head_loss_m"],
+        )
+
+    def test_pressure_drop_scales_linearly_with_density(self):
+        first = calculate_minor_head_loss(2.5, 3.0, 1000.0)
+        second = calculate_minor_head_loss(2.5, 3.0, 2000.0)
+
+        self.assertAlmostEqual(
+            second.quantities["pressure_drop_pa"],
+            2.0 * first.quantities["pressure_drop_pa"],
+        )
+
+    def test_custom_gravity_is_used(self):
+        result = calculate_minor_head_loss(
+            loss_coefficient=2.5,
+            velocity_m_s=3.0,
+            density_kg_m3=1000.0,
+            gravity_m_s2=9.81,
+        )
+
+        expected = 2.5 * (3.0 ** 2) / (2.0 * 9.81)
+
+        self.assertAlmostEqual(
+            result.quantities["minor_head_loss_m"],
+            expected,
+        )
+
+    def test_default_gravity_is_recorded(self):
+        result = calculate_minor_head_loss(2.5, 3.0, 1000.0)
+
+        self.assertEqual(
+            result.quantities["gravity_m_s2"],
+            9.80665,
+        )
+
+    def test_negative_loss_coefficient_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_minor_head_loss(-1.0, 3.0, 1000.0)
+
+    def test_negative_velocity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_minor_head_loss(2.5, -3.0, 1000.0)
+
+    def test_non_positive_density_is_rejected(self):
+        for value in (0.0, -1000.0):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_minor_head_loss(2.5, 3.0, value)
+
+    def test_non_positive_gravity_is_rejected(self):
+        for value in (0.0, -9.81):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_minor_head_loss(
+                        2.5, 3.0, 1000.0,
+                        gravity_m_s2=value,
+                    )
+
+    def test_boolean_inputs_are_rejected(self):
+        cases = [
+            (True, 3.0, 1000.0, 9.80665),
+            (2.5, True, 1000.0, 9.80665),
+            (2.5, 3.0, True, 9.80665),
+            (2.5, 3.0, 1000.0, True),
+        ]
+
+        for parameters in cases:
+            with self.subTest(parameters=parameters):
+                with self.assertRaises(ValueError):
+                    calculate_minor_head_loss(
+                        parameters[0],
+                        parameters[1],
+                        parameters[2],
+                        gravity_m_s2=parameters[3],
+                    )
+
+    def test_non_finite_inputs_are_rejected(self):
+        invalid_values = (
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        )
+
+        for value in invalid_values:
+            cases = [
+                (value, 3.0, 1000.0, 9.80665),
+                (2.5, value, 1000.0, 9.80665),
+                (2.5, 3.0, value, 9.80665),
+                (2.5, 3.0, 1000.0, value),
+            ]
+
+            for parameters in cases:
+                with self.subTest(parameters=parameters):
+                    with self.assertRaises(ValueError):
+                        calculate_minor_head_loss(
+                            parameters[0],
+                            parameters[1],
+                            parameters[2],
+                            gravity_m_s2=parameters[3],
+                        )
+
+    def test_overflowing_result_is_rejected(self):
+        with self.assertRaises(ArithmeticError):
+            calculate_minor_head_loss(
+                loss_coefficient=1e308,
+                velocity_m_s=1e308,
+                density_kg_m3=1000.0,
+            )
+
 if __name__ == "__main__":
+
     unittest.main()

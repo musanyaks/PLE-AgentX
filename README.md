@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent Verification">
   </a>
   <a href="#testing-and-validation">
-    <img src="https://img.shields.io/badge/Tests-638%20Passing-brightgreen" alt="638 Passing Tests">
+    <img src="https://img.shields.io/badge/Tests-670%20Passing-brightgreen" alt="670 Passing Tests">
   </a>
   <a href="#development-status">
     <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
@@ -35,7 +35,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, mechanical, basic fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Extended fluid mechanics, broader engineering capabilities, and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Extended fluid mechanics and pipe-network analysis, broader engineering capabilities, and official competition evaluation remain in progress.
 
 ---
 
@@ -259,7 +259,7 @@ Implemented modules:
 - `agent/verification/fluid_checks.py`
 
 
-Eight supported calculation methods:
+Nine supported calculation methods:
 
 | Method | Supported calculations |
 |---|---|
@@ -271,7 +271,7 @@ Eight supported calculation methods:
 | Flow regime | Laminar, transitional, and turbulent classification |
 | Darcy friction factor | Laminar friction factor and turbulent Swamee–Jain correlation |
 | Darcy–Weisbach head loss | Straight-pipe friction head loss and pressure drop |
-
+| Minor head loss | Localized fitting and component losses using a supplied loss coefficient |
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
 
@@ -283,8 +283,11 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - Pump head adds energy, while turbine head and head loss subtract energy.
 - Standard gravity defaults to 9.80665 m/s².
 - Reference water density defaults to 1,000 kg/m³ for specific-gravity calculations.
+- Minor head loss uses \(h_m=KV^2/(2g)\), where \(K\) is a supplied dimensionless loss coefficient and \(V\) is its associated reference mean velocity.
+- The supplied loss coefficient may represent one fitting or an aggregate of fittings. Aggregated coefficients must use the same reference velocity.
+- Minor head loss returns both the localized head loss and its corresponding pressure drop.
 
-These are basic idealized calculations. The module does not implement pipe-network design, transient-flow analysis, cavitation analysis, or hydraulic-code compliance.
+The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Full pipe-network design and analysis, transient-flow analysis, cavitation analysis, and hydraulic-code compliance are not yet implemented.
 
 ---
 
@@ -481,11 +484,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 638 tests
+Ran 670 tests
 OK
 ```
 
-Recorded during the 27 November 2026 development session, after integrating fluid mechanics.
+Recorded during the 28 November 2026 development session, after integrating minor head-loss calculations and verification.
 
 Additional checks:
 
@@ -517,7 +520,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 638 passing |
+| Automated regression tests | 670 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 

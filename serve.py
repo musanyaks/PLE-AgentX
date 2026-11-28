@@ -479,7 +479,18 @@ TOOLS = [
         "Calculate and independently verify fluid mechanics quantities. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
         "bernoulli, reynolds_number, flow_regime, darcy_friction_factor, "
-        "darcy_weisbach_head_loss. "
+        "darcy_weisbach_head_loss, minor_head_loss. "
+        "Minor head loss requires a non-negative dimensionless "
+        "loss_coefficient K, non-negative reference mean velocity_m_s, "
+        "and positive density_kg_m3. gravity_m_s2 defaults to "
+        "9.80665 m/s^2. It returns minor_head_loss_m and "
+        "pressure_drop_pa using h_m = K*V^2/(2*g) and "
+        "delta_p = density*g*h_m. The supplied loss coefficient may "
+        "represent one fitting or an aggregate of fittings; all "
+        "aggregated coefficients must use the same reference velocity. "
+        "This method models localized fitting and component losses "
+        "only, not distributed pipe friction, elevation changes, or "
+        "pump or turbine effects. "
         "Use SI units: density "
         "kg/m^3, pressure Pa, area m^2, velocity m/s, depth and head m, "
         "flow m^3/s or kg/s, characteristic_diameter_m in m, and "
@@ -533,6 +544,7 @@ TOOLS = [
                 "flow_regime",
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
+                "minor_head_loss",
             ],
         },
         parameters={

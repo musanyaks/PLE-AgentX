@@ -207,6 +207,90 @@ def verify_fluid_result(
                 "specific_gravity": "dimensionless",
             }
 
+        elif method == "minor_head_loss":
+            required = {
+                "loss_coefficient",
+                "velocity_m_s",
+                "density_kg_m3",
+                "gravity_m_s2",
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            loss_coefficient = parameters["loss_coefficient"]
+            velocity = parameters["velocity_m_s"]
+            density = parameters["density_kg_m3"]
+            gravity = parameters["gravity_m_s2"]
+
+            if not (
+                is_finite_number(loss_coefficient)
+                and loss_coefficient >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Loss coefficient must be finite and non-negative.",
+                )
+
+            if not (
+                is_finite_number(velocity)
+                and velocity >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Mean velocity must be finite and non-negative.",
+                )
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (density, gravity)
+            ):
+                return _failed_report(
+                    method,
+                    "Density and gravity must be finite and positive.",
+                )
+
+            # Independent minor head-loss calculation.
+            minor_head_loss = (
+                loss_coefficient
+                * (velocity ** 2)
+                / (2.0 * gravity)
+            )
+
+            # Independent pressure-drop calculation.
+            pressure_drop = density * gravity * minor_head_loss
+
+            if not all(
+                math.isfinite(value)
+                for value in (minor_head_loss, pressure_drop)
+            ):
+                return _failed_report(
+                    method,
+                    "Independent minor head-loss or pressure-drop "
+                    "result is non-finite.",
+                )
+
+            expected = {
+                "loss_coefficient": float(loss_coefficient),
+                "velocity_m_s": float(velocity),
+                "density_kg_m3": float(density),
+                "gravity_m_s2": float(gravity),
+                "minor_head_loss_m": minor_head_loss,
+                "pressure_drop_pa": pressure_drop,
+            }
+
+            expected_units = {
+                "loss_coefficient": "dimensionless",
+                "velocity_m_s": "m/s",
+                "density_kg_m3": "kg/m^3",
+                "gravity_m_s2": "m/s^2",
+                "minor_head_loss_m": "m",
+                "pressure_drop_pa": "Pa",
+            }
+
         elif method == "hydrostatic_pressure":
             allowed = {
                 "density_kg_m3",

@@ -15,6 +15,7 @@ from agent.engineering.fluid_mechanics import (
     classify_flow_regime,
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
+    calculate_minor_head_loss,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -70,6 +71,17 @@ FLUID_SPECIFICATIONS = {
         ),
         ParameterSpec("pipe_length_m", numeric=True, minimum=0.0),
         ParameterSpec("pipe_diameter_m", numeric=True, minimum=0.0),
+        ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "minor_head_loss": (
+        ParameterSpec("loss_coefficient", numeric=True, minimum=0.0),
         ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
         ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
         ParameterSpec(
@@ -165,6 +177,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "flow_regime": classify_flow_regime,
     "darcy_friction_factor": calculate_darcy_friction_factor,
     "darcy_weisbach_head_loss": calculate_darcy_weisbach_head_loss,
+    "minor_head_loss": calculate_minor_head_loss,
 }
 
 
@@ -172,6 +185,9 @@ FLUID_DEFAULTS = {
     "fluid_properties": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
         "reference_density_kg_m3": REFERENCE_WATER_DENSITY_KG_M3,
+    },
+    "minor_head_loss": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
     },
     "hydrostatic_pressure": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
@@ -198,6 +214,10 @@ FLUID_STRICTLY_POSITIVE = {
         "density_kg_m3",
         "characteristic_diameter_m",
         "dynamic_viscosity_pa_s",
+    },
+    "minor_head_loss": {
+        "density_kg_m3",
+        "gravity_m_s2",
     },
     "darcy_weisbach_head_loss": {
         "darcy_friction_factor",

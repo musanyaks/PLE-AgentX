@@ -264,9 +264,153 @@ class FluidWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "REJECTED")
 
+    def test_minor_head_loss_passes_independent_verification(self):
+        report = calculate_fluid_quantity(
+            "minor_head_loss",
+            self.cases["minor_head_loss"],
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertTrue(report.validation.valid)
+        self.assertTrue(report.verification.passed)
+        self.assertAlmostEqual(
+            report.result.quantities["minor_head_loss_m"],
+            2.5 * (3.0 ** 2) / (2.0 * 9.80665),
+        )
+        self.assertAlmostEqual(
+            report.result.quantities["pressure_drop_pa"],
+            11250.0,
+        )
+
+    def test_minor_head_loss_default_gravity_is_expanded(self):
+        report = calculate_fluid_quantity(
+            "minor_head_loss",
+            self.cases["minor_head_loss"],
+        )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.80665,
+        )
+
+    def test_minor_head_loss_explicit_gravity_is_respected(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "gravity_m_s2": 9.81,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["gravity_m_s2"],
+            9.81,
+        )
+
+    def test_minor_head_loss_zero_coefficient_is_valid(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "loss_coefficient": 0.0,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["minor_head_loss_m"],
+            0.0,
+        )
+        self.assertEqual(
+            report.result.quantities["pressure_drop_pa"],
+            0.0,
+        )
+
+    def test_minor_head_loss_zero_velocity_is_valid(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "velocity_m_s": 0.0,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(
+            report.result.quantities["minor_head_loss_m"],
+            0.0,
+        )
+        self.assertEqual(
+            report.result.quantities["pressure_drop_pa"],
+            0.0,
+        )
+
+    def test_minor_head_loss_negative_coefficient_is_rejected(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "loss_coefficient": -1.0,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_minor_head_loss_negative_velocity_is_rejected(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "velocity_m_s": -1.0,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
+    def test_minor_head_loss_non_positive_density_or_gravity_is_rejected(self):
+        for parameter in ("density_kg_m3", "gravity_m_s2"):
+            with self.subTest(parameter=parameter):
+                parameters = {
+                    **self.cases["minor_head_loss"],
+                    parameter: 0.0,
+                }
+
+                report = calculate_fluid_quantity(
+                    "minor_head_loss",
+                    parameters,
+                )
+
+                self.assertEqual(report.status, "REJECTED")
+
+    def test_minor_head_loss_unknown_parameter_is_rejected(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "pipe_length_m": 10.0,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertIn(
+            "unknown_parameter",
+            [issue.code for issue in report.validation.issues],
+        )
+
+    def test_minor_head_loss_null_optional_gravity_is_rejected(self):
+        parameters = {
+            **self.cases["minor_head_loss"],
+            "gravity_m_s2": None,
+        }
+
+        report = calculate_fluid_quantity("minor_head_loss", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+
     def setUp(self):
         self.cases = {
             "fluid_properties": {
+                "density_kg_m3": 1000.0,
+            },
+            "minor_head_loss": {
+                "loss_coefficient": 2.5,
+                "velocity_m_s": 3.0,
                 "density_kg_m3": 1000.0,
             },
             "darcy_weisbach_head_loss": {

@@ -87,6 +87,48 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             places=8,
         )
 
+    async def test_minor_head_loss_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "minor_head_loss",
+                "parameters": {
+                    "loss_coefficient": 2.5,
+                    "velocity_m_s": 3.0,
+                    "density_kg_m3": 1000.0,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["minor_head_loss_m"],
+            2.5 * (3.0 ** 2) / (2.0 * 9.80665),
+        )
+        self.assertAlmostEqual(
+            data["result"]["quantities"]["pressure_drop_pa"],
+            11250.0,
+        )
+
+    async def test_minor_head_loss_tool_rejects_negative_coefficient(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "minor_head_loss",
+                "parameters": {
+                    "loss_coefficient": -1.0,
+                    "velocity_m_s": 3.0,
+                    "density_kg_m3": 1000.0,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
     async def asyncSetUp(self):
         self.agent = serve.Agent.__new__(serve.Agent)
         self.agent.session = FakeSession()
@@ -745,7 +787,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_eight_methods(self):
+    async def test_fluid_tool_schema_declares_nine_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -765,6 +807,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "flow_regime",
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
+                "minor_head_loss",
             ],
         )
 

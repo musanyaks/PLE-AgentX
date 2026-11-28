@@ -13,11 +13,35 @@ from agent.engineering.fluid_mechanics import (
     classify_flow_regime,
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
+    calculate_minor_head_loss,
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
 
 class FluidVerificationTests(unittest.TestCase):
+
+    def test_minor_head_loss_overflow_fails_verification_safely(self):
+        parameters = {
+            "loss_coefficient": 1.0,
+            "velocity_m_s": 1e308,
+            "density_kg_m3": 1000.0,
+            "gravity_m_s2": 9.80665,
+        }
+
+        _, valid_result = self.cases["minor_head_loss"]
+
+        report = verify_fluid_result(
+            "minor_head_loss",
+            parameters,
+            valid_result,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIsNotNone(report.error)
+        self.assertIn(
+            "Independent verification failed safely",
+            report.error,
+        )
 
     def test_flow_regime_is_independently_verified(self):
         parameters, result = self.cases["flow_regime"]
@@ -368,6 +392,20 @@ class FluidVerificationTests(unittest.TestCase):
                 },
                 calculate_fluid_properties(1000),
             ),
+            "minor_head_loss": (
+                {
+                    "loss_coefficient": 2.5,
+                    "velocity_m_s": 3.0,
+                    "density_kg_m3": 1000.0,
+                    "gravity_m_s2": 9.80665,
+                },
+                calculate_minor_head_loss(
+                    loss_coefficient=2.5,
+                    velocity_m_s=3.0,
+                    density_kg_m3=1000.0,
+                    gravity_m_s2=9.80665,
+                ),
+            ),
             "darcy_weisbach_head_loss": (
                 {
                     "darcy_friction_factor": 0.02,
@@ -516,6 +554,138 @@ class FluidVerificationTests(unittest.TestCase):
             with self.subTest(parameters=invalid_parameters):
                 report = verify_fluid_result(
                     "darcy_weisbach_head_loss",
+                    invalid_parameters,
+                    result,
+                )
+
+                self.assertFalse(report.passed)
+
+    def test_minor_head_loss_is_independently_verified(self):
+        parameters, result = self.cases["minor_head_loss"]
+
+        report = verify_fluid_result(
+            "minor_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(report.checks)
+        self.assertTrue(all(check.passed for check in report.checks))
+
+    def test_tampered_minor_head_loss_outputs_are_rejected(self):
+        parameters, result = self.cases["minor_head_loss"]
+
+        for quantity in ("minor_head_loss_m", "pressure_drop_pa"):
+            with self.subTest(quantity=quantity):
+                tampered_result = replace(
+                    result,
+                    quantities={
+                        **result.quantities,
+                        quantity: result.quantities[quantity] + 1.0,
+                    },
+                )
+
+                report = verify_fluid_result(
+                    "minor_head_loss",
+                    parameters,
+                    tampered_result,
+                )
+
+                self.assertFalse(report.passed)
+
+    def test_minor_head_loss_zero_coefficient_and_velocity_are_verified(self):
+        cases = [
+            {
+                "loss_coefficient": 0.0,
+                "velocity_m_s": 3.0,
+                "density_kg_m3": 1000.0,
+                "gravity_m_s2": 9.80665,
+            },
+            {
+                "loss_coefficient": 2.5,
+                "velocity_m_s": 0.0,
+                "density_kg_m3": 1000.0,
+                "gravity_m_s2": 9.80665,
+            },
+            {
+                "loss_coefficient": 0.0,
+                "velocity_m_s": 0.0,
+                "density_kg_m3": 1000.0,
+                "gravity_m_s2": 9.80665,
+            },
+        ]
+
+        for parameters in cases:
+            with self.subTest(parameters=parameters):
+                result = calculate_minor_head_loss(**parameters)
+
+                report = verify_fluid_result(
+                    "minor_head_loss",
+                    parameters,
+                    result,
+                )
+
+                self.assertTrue(report.passed, report.error)
+                self.assertEqual(
+                    result.quantities["minor_head_loss_m"],
+                    0.0,
+                )
+                self.assertEqual(
+                    result.quantities["pressure_drop_pa"],
+                    0.0,
+                )
+
+    def test_invalid_minor_head_loss_inputs_are_rejected(self):
+        parameters, result = self.cases["minor_head_loss"]
+
+        invalid_values = [
+            -1,
+            True,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            "3.0",
+            None,
+        ]
+
+        for parameter_name in (
+            "loss_coefficient",
+            "velocity_m_s",
+            "density_kg_m3",
+            "gravity_m_s2",
+        ):
+            for value in invalid_values:
+                invalid_parameters = dict(parameters)
+                invalid_parameters[parameter_name] = value
+
+                with self.subTest(
+                    parameter=parameter_name,
+                    value=value,
+                ):
+                    report = verify_fluid_result(
+                        "minor_head_loss",
+                        invalid_parameters,
+                        result,
+                    )
+
+                    self.assertFalse(report.passed)
+
+    def test_minor_head_loss_missing_and_extra_parameters_are_rejected(self):
+        parameters, result = self.cases["minor_head_loss"]
+
+        missing = dict(parameters)
+        missing.pop("loss_coefficient")
+
+        extra = {
+            **parameters,
+            "unexpected": 123,
+        }
+
+        for invalid_parameters in (missing, extra):
+            with self.subTest(parameters=invalid_parameters):
+                report = verify_fluid_result(
+                    "minor_head_loss",
                     invalid_parameters,
                     result,
                 )
@@ -738,4 +908,5 @@ class FluidVerificationTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+
     unittest.main()

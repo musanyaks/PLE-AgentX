@@ -646,3 +646,72 @@ def calculate_darcy_weisbach_head_loss(
             "The flow is treated as steady and incompressible.",
         ),
     )
+
+
+def calculate_minor_head_loss(
+    loss_coefficient: float,
+    velocity_m_s: float,
+    density_kg_m3: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+) -> FluidResult:
+    """Calculate minor head loss and its equivalent pressure drop.
+
+    The loss coefficient and reference velocity are supplied by
+    the caller. The coefficient may represent one fitting or an
+    aggregate of fittings referenced to the same velocity.
+
+    Minor head loss:
+        h_m = K * (V^2 / (2 * g))
+
+    Equivalent pressure drop:
+        delta_p = rho * g * h_m
+    """
+
+    _validate_non_negative(
+        loss_coefficient=loss_coefficient,
+        velocity_m_s=velocity_m_s,
+    )
+    _validate_positive(
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+    )
+
+    minor_head_loss = (
+        loss_coefficient
+        * (velocity_m_s * velocity_m_s)
+        / (2.0 * gravity_m_s2)
+    )
+
+    pressure_drop = (
+        density_kg_m3 * gravity_m_s2 * minor_head_loss
+    )
+
+    return _build_result(
+        method="minor_head_loss",
+        quantities={
+            "loss_coefficient": float(loss_coefficient),
+            "velocity_m_s": float(velocity_m_s),
+            "density_kg_m3": float(density_kg_m3),
+            "gravity_m_s2": float(gravity_m_s2),
+            "minor_head_loss_m": minor_head_loss,
+            "pressure_drop_pa": pressure_drop,
+        },
+        units={
+            "loss_coefficient": "dimensionless",
+            "velocity_m_s": "m/s",
+            "density_kg_m3": "kg/m^3",
+            "gravity_m_s2": "m/s^2",
+            "minor_head_loss_m": "m",
+            "pressure_drop_pa": "Pa",
+        },
+        assumptions=(
+            "The supplied loss coefficient is dimensionless.",
+            "The loss coefficient may represent one fitting or an aggregate of fittings.",
+            "The supplied velocity is the reference mean flow velocity associated with the loss coefficient.",
+            "The loss coefficient is treated as constant for the calculation.",
+            "The fluid density and gravitational acceleration are constant.",
+            "The flow is treated as steady and incompressible.",
+            "The calculation represents localized fitting and component losses only.",
+            "Distributed pipe friction, elevation changes, and pump or turbine effects are excluded.",
+        ),
+    )
