@@ -644,12 +644,11 @@ def verify_fluid_result(
                     "Mean velocity must be finite and non-negative.",
                 )
 
-            # Independent Darcy-Weisbach calculation.
+            # Independent Darcy-Weisbach head-loss calculation.
             friction_head_loss = (
                 friction_factor
                 * (length / diameter)
-                * (velocity ** 2)
-                / (2.0 * gravity)
+                * (velocity ** 2 / (2.0 * gravity))
             )
 
             # Independent pressure-drop calculation.
@@ -661,7 +660,8 @@ def verify_fluid_result(
             ):
                 return _failed_report(
                     method,
-                    "Independent head-loss or pressure-drop result is non-finite.",
+                    "Independent Darcy-Weisbach head-loss or "
+                    "pressure-drop result is non-finite.",
                 )
 
             expected = {
@@ -685,6 +685,202 @@ def verify_fluid_result(
                 "friction_head_loss_m": "m",
                 "pressure_drop_pa": "Pa",
             }
+
+        elif method in {
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        }:
+            required_base = {"pipe_count", "gravity_m_s2"}
+
+            pipe_count_value = parameters.get("pipe_count")
+
+            if (
+                isinstance(pipe_count_value, bool)
+                or not is_finite_number(pipe_count_value)
+                or int(pipe_count_value) != pipe_count_value
+                or not 2 <= pipe_count_value <= 5
+            ):
+                return _failed_report(
+                    method,
+                    "Pipe count must be an integer between 2 and 5.",
+                )
+
+            pipe_count = int(pipe_count_value)
+
+            required = required_base | {
+                f"pipe_{index}_{field}"
+                for index in range(1, pipe_count + 1)
+                for field in (
+                    "friction_factor",
+                    "length_m",
+                    "diameter_m",
+                )
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            gravity = parameters["gravity_m_s2"]
+
+            if not (
+                is_finite_number(gravity)
+                and gravity > 0
+            ):
+                return _failed_report(
+                    method,
+                    "Gravitational acceleration must be finite and positive.",
+                )
+
+            expected = {
+                "pipe_count": float(pipe_count),
+                "gravity_m_s2": float(gravity),
+            }
+
+            expected_units = {
+                "pipe_count": "pipes",
+                "gravity_m_s2": "m/s^2",
+            }
+
+            minimum_log = math.log(math.nextafter(0.0, 1.0))
+            maximum_log = math.log(
+                float.fromhex("0x1.fffffffffffffp+1023")
+            )
+
+            log_resistances = []
+
+            for index in range(1, pipe_count + 1):
+                friction_factor = parameters[
+                    f"pipe_{index}_friction_factor"
+                ]
+                length = parameters[f"pipe_{index}_length_m"]
+                diameter = parameters[f"pipe_{index}_diameter_m"]
+
+                if not all(
+                    is_finite_number(value) and value > 0
+                    for value in (
+                        friction_factor,
+                        length,
+                        diameter,
+                    )
+                ):
+                    return _failed_report(
+                        method,
+                        f"Pipe {index} friction factor, length and diameter "
+                        "must be finite and positive.",
+                    )
+
+                # Independently calculate the logarithm of:
+                # R = 8*f*L / (g*pi^2*D^5).
+                log_resistance = (
+                    math.log(8.0)
+                    + math.log(friction_factor)
+                    + math.log(length)
+                    - math.log(gravity)
+                    - 2.0 * math.log(math.pi)
+                    - 5.0 * math.log(diameter)
+                )
+
+                if (
+                    not math.isfinite(log_resistance)
+                    or log_resistance < minimum_log
+                    or log_resistance > maximum_log
+                ):
+                    return _failed_report(
+                        method,
+                        f"Independent resistance for pipe {index} "
+                        "is outside the representable positive float range.",
+                    )
+
+                resistance = math.exp(log_resistance)
+
+                if not math.isfinite(resistance) or resistance <= 0:
+                    return _failed_report(
+                        method,
+                        f"Independent resistance for pipe {index} "
+                        "is non-finite or non-positive.",
+                    )
+
+                log_resistances.append(log_resistance)
+
+                expected.update(
+                    {
+                        f"pipe_{index}_friction_factor": float(
+                            friction_factor
+                        ),
+                        f"pipe_{index}_length_m": float(length),
+                        f"pipe_{index}_diameter_m": float(diameter),
+                        f"pipe_{index}_resistance_s2_per_m5": resistance,
+                    }
+                )
+
+                expected_units.update(
+                    {
+                        f"pipe_{index}_friction_factor": "dimensionless",
+                        f"pipe_{index}_length_m": "m",
+                        f"pipe_{index}_diameter_m": "m",
+                        f"pipe_{index}_resistance_s2_per_m5": "s^2/m^5",
+                    }
+                )
+
+            # Independent log-sum-exp implementation. This avoids
+            # intermediate overflow when aggregating extreme values.
+            def independent_logsumexp(log_values: list[float]) -> float:
+                maximum = max(log_values)
+
+                return maximum + math.log(
+                    math.fsum(
+                        math.exp(value - maximum)
+                        for value in log_values
+                    )
+                )
+
+            if method == "equivalent_pipe_resistance_series":
+                log_equivalent_resistance = independent_logsumexp(
+                    log_resistances
+                )
+            else:
+                # Parallel pipes have equal head loss:
+                # 1/sqrt(R_eq) = sum(1/sqrt(R_i)).
+                log_conductance_sum = independent_logsumexp(
+                    [-0.5 * value for value in log_resistances]
+                )
+                log_equivalent_resistance = -2.0 * log_conductance_sum
+
+            if (
+                not math.isfinite(log_equivalent_resistance)
+                or log_equivalent_resistance < minimum_log
+                or log_equivalent_resistance > maximum_log
+            ):
+                return _failed_report(
+                    method,
+                    "Independent equivalent resistance is outside "
+                    "the representable positive float range.",
+                )
+
+            equivalent_resistance = math.exp(
+                log_equivalent_resistance
+            )
+
+            if (
+                not math.isfinite(equivalent_resistance)
+                or equivalent_resistance <= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Independent equivalent resistance is non-finite "
+                    "or non-positive.",
+                )
+
+            expected["equivalent_resistance_s2_per_m5"] = (
+                equivalent_resistance
+            )
+            expected_units["equivalent_resistance_s2_per_m5"] = (
+                "s^2/m^5"
+            )
+
 
         elif method == "bernoulli":
             required = {

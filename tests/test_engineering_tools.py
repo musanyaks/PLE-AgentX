@@ -15,6 +15,78 @@ class FakeSession:
 
 class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
+    async def test_equivalent_pipe_series_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "equivalent_pipe_resistance_series",
+                "parameters": {
+                    "pipe_count": 2,
+                    "pipe_1_friction_factor": 0.02,
+                    "pipe_1_length_m": 100.0,
+                    "pipe_1_diameter_m": 0.2,
+                    "pipe_2_friction_factor": 0.025,
+                    "pipe_2_length_m": 80.0,
+                    "pipe_2_diameter_m": 0.15,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertGreater(
+            data["result"]["quantities"][
+                "equivalent_resistance_s2_per_m5"
+            ],
+            0.0,
+        )
+
+    async def test_equivalent_pipe_parallel_tool_passes_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "equivalent_pipe_resistance_parallel",
+                "parameters": {
+                    "pipe_count": 2,
+                    "pipe_1_friction_factor": 0.02,
+                    "pipe_1_length_m": 100.0,
+                    "pipe_1_diameter_m": 0.2,
+                    "pipe_2_friction_factor": 0.025,
+                    "pipe_2_length_m": 80.0,
+                    "pipe_2_diameter_m": 0.15,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+        self.assertGreater(
+            data["result"]["quantities"][
+                "equivalent_resistance_s2_per_m5"
+            ],
+            0.0,
+        )
+
+    async def test_equivalent_pipe_tool_rejects_invalid_pipe_count(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "equivalent_pipe_resistance_series",
+                "parameters": {
+                    "pipe_count": 6,
+                    "pipe_1_friction_factor": 0.02,
+                    "pipe_1_length_m": 100.0,
+                    "pipe_1_diameter_m": 0.2,
+                },
+            },
+        )
+
+        data = json.loads(result)
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
     async def test_darcy_friction_factor_tool_passes_verification(self):
         result = await self.call_tool(
             "calculate_fluid_quantity",
@@ -787,7 +859,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_nine_methods(self):
+    async def test_fluid_tool_schema_declares_eleven_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -808,6 +880,8 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
+                "equivalent_pipe_resistance_series",
+                "equivalent_pipe_resistance_parallel",
             ],
         )
 

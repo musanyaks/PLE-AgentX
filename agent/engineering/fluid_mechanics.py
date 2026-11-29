@@ -715,3 +715,246 @@ def calculate_minor_head_loss(
             "Distributed pipe friction, elevation changes, and pump or turbine effects are excluded.",
         ),
     )
+
+def _positive_float_from_log(log_value: float, quantity_name: str) -> float:
+    """Convert a logarithmic positive value to float without silent underflow."""
+
+    minimum_positive = math.nextafter(0.0, 1.0)
+    maximum_finite = float.fromhex("0x1.fffffffffffffp+1023")
+
+    if (
+        not math.isfinite(log_value)
+        or log_value < math.log(minimum_positive)
+        or log_value > math.log(maximum_finite)
+    ):
+        raise ArithmeticError(
+            f"{quantity_name} is outside the representable positive float range."
+        )
+
+    value = math.exp(log_value)
+
+    if not math.isfinite(value) or value <= 0:
+        raise ArithmeticError(
+            f"{quantity_name} is non-finite or non-positive."
+        )
+
+    return value
+
+
+def _logsumexp(log_values: list[float]) -> float:
+    """Calculate log(sum(exp(values))) without avoidable overflow."""
+
+    maximum = max(log_values)
+
+    return maximum + math.log(
+        math.fsum(math.exp(value - maximum) for value in log_values)
+    )
+
+def _calculate_pipe_resistances(
+    pipe_count: int,
+    gravity_m_s2: float,
+    pipe_parameters: dict[str, Any],
+) -> tuple[dict[str, float], dict[str, str]]:
+    """Validate pipe inputs and calculate individual Darcy resistances."""
+
+    if (
+        isinstance(pipe_count, bool)
+        or not is_finite_number(pipe_count)
+        or int(pipe_count) != pipe_count
+        or not 2 <= pipe_count <= 5
+    ):
+        raise ValueError("pipe_count must be an integer between 2 and 5.")
+
+    pipe_count = int(pipe_count)
+
+    _validate_positive(gravity_m_s2=gravity_m_s2)
+
+    expected_names = {
+        f"pipe_{index}_{field}"
+        for index in range(1, pipe_count + 1)
+        for field in (
+            "friction_factor",
+            "length_m",
+            "diameter_m",
+        )
+    }
+
+    if set(pipe_parameters) != expected_names:
+        raise ValueError(
+            "Pipe parameters must contain exactly one friction factor, "
+            "length and diameter for each declared pipe."
+        )
+
+    quantities: dict[str, float] = {
+        "pipe_count": float(pipe_count),
+        "gravity_m_s2": float(gravity_m_s2),
+    }
+    units: dict[str, str] = {
+        "pipe_count": "pipes",
+        "gravity_m_s2": "m/s^2",
+    }
+
+    for index in range(1, pipe_count + 1):
+        friction_factor = pipe_parameters[
+            f"pipe_{index}_friction_factor"
+        ]
+        length = pipe_parameters[f"pipe_{index}_length_m"]
+        diameter = pipe_parameters[f"pipe_{index}_diameter_m"]
+
+        _validate_positive(
+            **{
+                f"pipe_{index}_friction_factor": friction_factor,
+                f"pipe_{index}_length_m": length,
+                f"pipe_{index}_diameter_m": diameter,
+            }
+        )
+
+        log_resistance = (
+            math.log(8.0)
+            + math.log(friction_factor)
+            + math.log(length)
+            - math.log(gravity_m_s2)
+            - 2.0 * math.log(math.pi)
+            - 5.0 * math.log(diameter)
+        )
+
+        resistance = _positive_float_from_log(
+            log_resistance,
+            f"Pipe {index} resistance",
+        )
+
+        resistance_name = (
+            f"pipe_{index}_resistance_s2_per_m5"
+        )
+
+        quantities.update(
+            {
+                f"pipe_{index}_friction_factor": float(
+                    friction_factor
+                ),
+                f"pipe_{index}_length_m": float(length),
+                f"pipe_{index}_diameter_m": float(diameter),
+                resistance_name: resistance,
+            }
+        )
+
+        units.update(
+            {
+                f"pipe_{index}_friction_factor": "dimensionless",
+                f"pipe_{index}_length_m": "m",
+                f"pipe_{index}_diameter_m": "m",
+                resistance_name: "s^2/m^5",
+            }
+        )
+
+    return quantities, units
+
+
+def calculate_equivalent_pipe_resistance_series(
+    pipe_count: int,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    **pipe_parameters: Any,
+) -> FluidResult:
+    """Calculate equivalent resistance for pipes connected in series.
+
+    Assumes steady incompressible flow, fixed Darcy friction factors,
+    circular pipes and a common volumetric flow rate.
+    """
+
+    quantities, units = _calculate_pipe_resistances(
+        pipe_count,
+        gravity_m_s2,
+        pipe_parameters,
+    )
+
+    pipe_count = int(pipe_count)
+
+    resistances = [
+        quantities[f"pipe_{index}_resistance_s2_per_m5"]
+        for index in range(1, pipe_count + 1)
+    ]
+
+    equivalent_resistance = _positive_float_from_log(
+        _logsumexp([math.log(value) for value in resistances]),
+        "Equivalent series resistance",
+    )
+
+    if (
+        not math.isfinite(equivalent_resistance)
+        or equivalent_resistance <= 0
+    ):
+        raise ArithmeticError(
+            "Equivalent series resistance is non-finite or non-positive."
+        )
+
+    quantities["equivalent_resistance_s2_per_m5"] = (
+        equivalent_resistance
+    )
+    units["equivalent_resistance_s2_per_m5"] = "s^2/m^5"
+
+    return _build_result(
+        method="equivalent_pipe_resistance_series",
+        quantities=quantities,
+        units=units,
+        assumptions=(
+            "Each pipe is circular and has a constant internal diameter.",
+            "Each supplied Darcy friction factor is treated as fixed.",
+            "The flow is steady and incompressible.",
+            "The same volumetric flow rate passes through every series pipe.",
+            "Pipe friction losses add along the series arrangement.",
+            "Minor losses, elevation changes, pumps and turbines are excluded.",
+        ),
+    )
+
+
+def calculate_equivalent_pipe_resistance_parallel(
+    pipe_count: int,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    **pipe_parameters: Any,
+) -> FluidResult:
+    """Calculate equivalent resistance for pipes connected in parallel.
+
+    Assumes steady incompressible flow, fixed Darcy friction factors,
+    circular pipes and equal head loss across all branches.
+    """
+
+    quantities, units = _calculate_pipe_resistances(
+        pipe_count,
+        gravity_m_s2,
+        pipe_parameters,
+    )
+
+    pipe_count = int(pipe_count)
+
+    resistances = [
+        quantities[f"pipe_{index}_resistance_s2_per_m5"]
+        for index in range(1, pipe_count + 1)
+    ]
+
+    log_conductance_sum = _logsumexp(
+        [-0.5 * math.log(value) for value in resistances]
+    )
+
+    equivalent_resistance = _positive_float_from_log(
+        -2.0 * log_conductance_sum,
+        "Equivalent parallel resistance",
+    )
+
+    quantities["equivalent_resistance_s2_per_m5"] = (
+        equivalent_resistance
+    )
+    units["equivalent_resistance_s2_per_m5"] = "s^2/m^5"
+
+    return _build_result(
+        method="equivalent_pipe_resistance_parallel",
+        quantities=quantities,
+        units=units,
+        assumptions=(
+            "Each pipe is circular and has a constant internal diameter.",
+            "Each supplied Darcy friction factor is treated as fixed.",
+            "The flow is steady and incompressible.",
+            "All parallel branches experience the same head loss.",
+            "Total volumetric flow is the sum of branch flow rates.",
+            "Minor losses, elevation changes, pumps and turbines are excluded.",
+        ),
+    )

@@ -14,6 +14,8 @@ from agent.engineering.fluid_mechanics import (
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
     calculate_minor_head_loss,
+    calculate_equivalent_pipe_resistance_series,
+    calculate_equivalent_pipe_resistance_parallel,
 )
 
 
@@ -1158,6 +1160,210 @@ class MinorHeadLossTests(unittest.TestCase):
                 loss_coefficient=1e308,
                 velocity_m_s=1e308,
                 density_kg_m3=1000.0,
+            )
+
+class EquivalentPipeResistanceTests(unittest.TestCase):
+
+    @staticmethod
+    def pipe_parameters(
+        friction_factor=0.02,
+        length=100.0,
+        diameter=0.1,
+    ):
+        return {
+            "pipe_1_friction_factor": friction_factor,
+            "pipe_1_length_m": length,
+            "pipe_1_diameter_m": diameter,
+            "pipe_2_friction_factor": friction_factor,
+            "pipe_2_length_m": length,
+            "pipe_2_diameter_m": diameter,
+        }
+
+    @staticmethod
+    def pipe_parameters_for_count(
+        pipe_count,
+        friction_factor=0.02,
+        length=100.0,
+        diameter=0.1,
+    ):
+        parameters = {}
+
+        for index in range(1, pipe_count + 1):
+            parameters.update(
+                {
+                    f"pipe_{index}_friction_factor": friction_factor,
+                    f"pipe_{index}_length_m": length,
+                    f"pipe_{index}_diameter_m": diameter,
+                }
+            )
+
+        return parameters
+
+    def test_series_resistance_matches_darcy_relationship(self):
+        parameters = self.pipe_parameters()
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=2,
+            **parameters,
+        )
+
+        expected_single = (
+            8.0 * 0.02 * 100.0
+            / (
+                9.80665
+                * 3.141592653589793**2
+                * 0.1**5
+            )
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            2.0 * expected_single,
+            places=10,
+        )
+        self.assertEqual(result.quantities["pipe_count"], 2.0)
+        self.assertEqual(
+            result.units["equivalent_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+
+    def test_parallel_resistance_matches_darcy_relationship(self):
+        parameters = self.pipe_parameters()
+
+        result = calculate_equivalent_pipe_resistance_parallel(
+            pipe_count=2,
+            **parameters,
+        )
+
+        expected_single = (
+            8.0 * 0.02 * 100.0
+            / (
+                9.80665
+                * 3.141592653589793**2
+                * 0.1**5
+            )
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            expected_single / 4.0,
+            places=10,
+        )
+
+    def test_five_pipe_series_resistance(self):
+        parameters = self.pipe_parameters_for_count(5)
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=5,
+            **parameters,
+        )
+
+        expected_single = (
+            8.0 * 0.02 * 100.0
+            / (
+                9.80665
+                * 3.141592653589793**2
+                * 0.1**5
+            )
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            5.0 * expected_single,
+            places=8,
+        )
+
+    def test_five_pipe_parallel_resistance(self):
+        parameters = self.pipe_parameters_for_count(5)
+
+        result = calculate_equivalent_pipe_resistance_parallel(
+            pipe_count=5,
+            **parameters,
+        )
+
+        expected_single = (
+            8.0 * 0.02 * 100.0
+            / (
+                9.80665
+                * 3.141592653589793**2
+                * 0.1**5
+            )
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            expected_single / 25.0,
+            places=10,
+        )
+
+    def test_resistance_calculation_handles_intermediate_overflow(self):
+        parameters = self.pipe_parameters(
+            friction_factor=1e250,
+            length=1e100,
+            diameter=1e70,
+        )
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=2,
+            **parameters,
+        )
+
+        resistance = result.quantities[
+            "pipe_1_resistance_s2_per_m5"
+        ]
+
+        self.assertTrue(resistance > 0)
+        self.assertTrue(resistance < float("inf"))
+
+    def test_resistance_calculation_handles_intermediate_underflow(self):
+        parameters = self.pipe_parameters(
+            friction_factor=1e-200,
+            length=1e-200,
+            diameter=1e-100,
+        )
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=2,
+            **parameters,
+        )
+
+        resistance = result.quantities[
+            "pipe_1_resistance_s2_per_m5"
+        ]
+
+        self.assertTrue(resistance > 0)
+        self.assertTrue(resistance < float("inf"))
+
+    def test_parallel_calculation_handles_conductance_square_overflow(self):
+        parameters = self.pipe_parameters(
+            friction_factor=1.0,
+            length=1.0,
+            diameter=1e62,
+        )
+
+        result = calculate_equivalent_pipe_resistance_parallel(
+            pipe_count=2,
+            **parameters,
+        )
+
+        equivalent = result.quantities[
+            "equivalent_resistance_s2_per_m5"
+        ]
+
+        self.assertTrue(equivalent > 0)
+        self.assertTrue(equivalent < float("inf"))
+
+    def test_unrepresentable_resistance_is_rejected(self):
+        parameters = self.pipe_parameters(
+            friction_factor=1e308,
+            length=1e308,
+            diameter=1.0,
+        )
+
+        with self.assertRaises(ArithmeticError):
+            calculate_equivalent_pipe_resistance_series(
+                pipe_count=2,
+                **parameters,
             )
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ from agent.engineering.fluid_mechanics import (
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
     calculate_minor_head_loss,
+    calculate_equivalent_pipe_resistance_series,
+    calculate_equivalent_pipe_resistance_parallel,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -58,6 +60,24 @@ FLUID_SPECIFICATIONS = {
         ),
         ParameterSpec(
             "reference_density_kg_m3",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "equivalent_pipe_resistance_series": (
+        ParameterSpec("pipe_count", numeric=True, minimum=2.0, maximum=5.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "equivalent_pipe_resistance_parallel": (
+        ParameterSpec("pipe_count", numeric=True, minimum=2.0, maximum=5.0),
+        ParameterSpec(
+            "gravity_m_s2",
             numeric=True,
             minimum=0.0,
             required=False,
@@ -170,6 +190,8 @@ FLUID_SPECIFICATIONS = {
 
 FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "fluid_properties": calculate_fluid_properties,
+    "equivalent_pipe_resistance_series": calculate_equivalent_pipe_resistance_series,
+    "equivalent_pipe_resistance_parallel": calculate_equivalent_pipe_resistance_parallel,
     "hydrostatic_pressure": calculate_hydrostatic_pressure,
     "continuity": calculate_continuity,
     "bernoulli": calculate_bernoulli,
@@ -185,6 +207,12 @@ FLUID_DEFAULTS = {
     "fluid_properties": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
         "reference_density_kg_m3": REFERENCE_WATER_DENSITY_KG_M3,
+    },
+    "equivalent_pipe_resistance_series": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+    },
+    "equivalent_pipe_resistance_parallel": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
     },
     "minor_head_loss": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
@@ -230,6 +258,8 @@ FLUID_STRICTLY_POSITIVE = {
         "reynolds_number",
         "pipe_diameter_m",
     },
+    "equivalent_pipe_resistance_series": {"gravity_m_s2"},
+    "equivalent_pipe_resistance_parallel": {"gravity_m_s2"},
     "flow_regime": set(),
     "fluid_properties": {
         "density_kg_m3",
@@ -249,6 +279,43 @@ FLUID_STRICTLY_POSITIVE = {
         "gravity_m_s2",
     },
 }
+
+
+def _get_fluid_specifications(
+    method: str,
+    parameters: dict[str, Any],
+) -> tuple[ParameterSpec, ...]:
+    """Build strict parameter specifications for variable pipe counts."""
+
+    specifications = FLUID_SPECIFICATIONS[method]
+
+    if method not in {
+        "equivalent_pipe_resistance_series",
+        "equivalent_pipe_resistance_parallel",
+    }:
+        return specifications
+
+    pipe_count = parameters.get("pipe_count")
+
+    if (
+        isinstance(pipe_count, bool)
+        or not is_finite_number(pipe_count)
+        or int(pipe_count) != pipe_count
+        or not 2 <= pipe_count <= 5
+    ):
+        return specifications
+
+    dynamic_specifications = tuple(
+        ParameterSpec(
+            f"pipe_{index}_{field}",
+            numeric=True,
+            minimum=0.0,
+        )
+        for index in range(1, int(pipe_count) + 1)
+        for field in ("friction_factor", "length_m", "diameter_m")
+    )
+
+    return specifications + dynamic_specifications
 
 
 def _rejected(
@@ -293,20 +360,21 @@ def calculate_fluid_quantity(
             "Parameters must be supplied as a dictionary.",
         )
 
+    specifications = _get_fluid_specifications(method, parameters)
+
     validation = validate_parameters(
         parameters,
-        FLUID_SPECIFICATIONS[method],
+        specifications,
         reject_unknown=True,
     )
 
-    issues = list(validation.issues)
-
     optional_names = {
         specification.name
-        for specification in FLUID_SPECIFICATIONS[method]
+        for specification in specifications
         if not specification.required
     }
 
+    issues = list(validation.issues)
     for name in optional_names:
         if name in parameters and parameters[name] is None:
             issues.append(
@@ -328,6 +396,27 @@ def calculate_fluid_quantity(
                     f"Parameter '{name}' must be greater than zero.",
                 )
             )
+
+
+    if method in {
+        "equivalent_pipe_resistance_series",
+        "equivalent_pipe_resistance_parallel",
+    }:
+        for name, value in parameters.items():
+            if name.startswith("pipe_") and (
+                name.endswith("_friction_factor")
+                or name.endswith("_length_m")
+                or name.endswith("_diameter_m")
+            ):
+                if is_finite_number(value) and value <= 0:
+                    issues.append(
+                        ValidationIssue(
+                            name,
+                            "not_positive",
+                            f"Parameter '{name}' must be greater than zero.",
+                        )
+                    )
+
 
     if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
         issues.append(

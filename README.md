@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent Verification">
   </a>
   <a href="#testing-and-validation">
-    <img src="https://img.shields.io/badge/Tests-670%20Passing-brightgreen" alt="670 Passing Tests">
+    <img src="https://img.shields.io/badge/Tests-699%20Passing-brightgreen" alt="699 Passing Tests">
   </a>
   <a href="#development-status">
     <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
@@ -259,7 +259,7 @@ Implemented modules:
 - `agent/verification/fluid_checks.py`
 
 
-Nine supported calculation methods:
+Eleven supported calculation methods:
 
 | Method | Supported calculations |
 |---|---|
@@ -272,11 +272,17 @@ Nine supported calculation methods:
 | Darcy friction factor | Laminar friction factor and turbulent Swamee–Jain correlation |
 | Darcy–Weisbach head loss | Straight-pipe friction head loss and pressure drop |
 | Minor head loss | Localized fitting and component losses using a supplied loss coefficient |
+| Equivalent pipe resistance | Series and parallel equivalent resistance for 2–5 circular pipes using Darcy–Weisbach resistance |
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
 
 **Model conventions and assumptions**
 
+- Equivalent pipe resistance uses \(R_i=8f_iL_i/(g\pi^2D_i^5)\), with head loss expressed as \(h=RQ^2\).
+- Series arrangements use \(R_{\mathrm{eq}}=\sum_i R_i\), assuming common flow through each pipe.
+- Parallel arrangements use \(R_{\mathrm{eq}}=(\sum_i R_i^{-1/2})^{-2}\), assuming equal head loss across branches.
+- Equivalent-resistance calculations support 2–5 circular pipes with caller-supplied, fixed Darcy friction factors and positive pipe lengths and diameters.
+- The equivalent-resistance model assumes steady incompressible flow and constant gravity. It excludes minor losses, elevation differences, pumps, turbines, and flow-dependent friction-factor recalculation.
 - Hydrostatic pressure is expressed as gauge pressure.
 - Bernoulli pressures use a common gauge-pressure reference.
 - Bernoulli velocities are non-negative speeds; elevations may be signed.
@@ -287,7 +293,7 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - The supplied loss coefficient may represent one fitting or an aggregate of fittings. Aggregated coefficients must use the same reference velocity.
 - Minor head loss returns both the localized head loss and its corresponding pressure drop.
 
-The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Full pipe-network design and analysis, transient-flow analysis, cavitation analysis, and hydraulic-code compliance are not yet implemented.
+The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement; it does not solve complete pipe networks or determine network flow distributions. Transient-flow analysis, cavitation analysis, and hydraulic-code compliance are not yet implemented.
 
 ---
 
@@ -484,11 +490,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 670 tests
+Ran 699 tests
 OK
 ```
 
-Recorded during the 28 November 2026 development session, after integrating minor head-loss calculations and verification.
+Recorded during the 29 November 2026 development session, after integrating minor head-loss calculations and verification.
 
 Additional checks:
 
@@ -520,7 +526,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 670 passing |
+| Automated regression tests | 699 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 

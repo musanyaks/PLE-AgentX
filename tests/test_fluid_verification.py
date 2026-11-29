@@ -14,6 +14,8 @@ from agent.engineering.fluid_mechanics import (
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
     calculate_minor_head_loss,
+    calculate_equivalent_pipe_resistance_series,
+    calculate_equivalent_pipe_resistance_parallel,
 )
 from agent.verification.fluid_checks import verify_fluid_result
 
@@ -498,6 +500,50 @@ class FluidVerificationTests(unittest.TestCase):
                     dynamic_viscosity_pa_s=0.001,
                 ),
             ),
+            "equivalent_pipe_resistance_series": (
+                {
+                    "pipe_count": 2,
+                    "gravity_m_s2": 9.80665,
+                    "pipe_1_friction_factor": 0.02,
+                    "pipe_1_length_m": 100.0,
+                    "pipe_1_diameter_m": 0.1,
+                    "pipe_2_friction_factor": 0.025,
+                    "pipe_2_length_m": 50.0,
+                    "pipe_2_diameter_m": 0.08,
+                },
+                calculate_equivalent_pipe_resistance_series(
+                    pipe_count=2,
+                    gravity_m_s2=9.80665,
+                    pipe_1_friction_factor=0.02,
+                    pipe_1_length_m=100.0,
+                    pipe_1_diameter_m=0.1,
+                    pipe_2_friction_factor=0.025,
+                    pipe_2_length_m=50.0,
+                    pipe_2_diameter_m=0.08,
+                ),
+            ),
+            "equivalent_pipe_resistance_parallel": (
+                {
+                    "pipe_count": 2,
+                    "gravity_m_s2": 9.80665,
+                    "pipe_1_friction_factor": 0.02,
+                    "pipe_1_length_m": 100.0,
+                    "pipe_1_diameter_m": 0.1,
+                    "pipe_2_friction_factor": 0.025,
+                    "pipe_2_length_m": 50.0,
+                    "pipe_2_diameter_m": 0.08,
+                },
+                calculate_equivalent_pipe_resistance_parallel(
+                    pipe_count=2,
+                    gravity_m_s2=9.80665,
+                    pipe_1_friction_factor=0.02,
+                    pipe_1_length_m=100.0,
+                    pipe_1_diameter_m=0.1,
+                    pipe_2_friction_factor=0.025,
+                    pipe_2_length_m=50.0,
+                    pipe_2_diameter_m=0.08,
+                ),
+            ),
         }
 
     def test_darcy_weisbach_head_loss_is_independently_verified(self):
@@ -691,6 +737,224 @@ class FluidVerificationTests(unittest.TestCase):
                 )
 
                 self.assertFalse(report.passed)
+
+    def test_equivalent_pipe_resistance_methods_are_independently_verified(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            with self.subTest(method=method):
+                parameters, result = self.cases[method]
+
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    result,
+                )
+
+                self.assertTrue(report.passed, report.error)
+                self.assertTrue(report.checks)
+                self.assertTrue(
+                    all(check.passed for check in report.checks)
+                )
+
+    def test_tampered_equivalent_pipe_resistance_outputs_are_rejected(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            parameters, result = self.cases[method]
+
+            quantities_to_tamper = [
+                "equivalent_resistance_s2_per_m5",
+                "pipe_1_resistance_s2_per_m5",
+                "pipe_2_resistance_s2_per_m5",
+            ]
+
+            for quantity in quantities_to_tamper:
+                with self.subTest(method=method, quantity=quantity):
+                    tampered_result = replace(
+                        result,
+                        quantities={
+                            **result.quantities,
+                            quantity: result.quantities[quantity] * 1.1,
+                        },
+                    )
+
+                    report = verify_fluid_result(
+                        method,
+                        parameters,
+                        tampered_result,
+                    )
+
+                    self.assertFalse(report.passed)
+
+    def test_equivalent_pipe_resistance_invalid_inputs_are_rejected(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        invalid_values = [
+            0,
+            -1,
+            True,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            "invalid",
+            None,
+        ]
+
+        for method in methods:
+            parameters, result = self.cases[method]
+
+            for parameter_name in (
+                "pipe_1_friction_factor",
+                "pipe_1_length_m",
+                "pipe_1_diameter_m",
+                "pipe_2_friction_factor",
+                "pipe_2_length_m",
+                "pipe_2_diameter_m",
+                "gravity_m_s2",
+            ):
+                for value in invalid_values:
+                    invalid_parameters = dict(parameters)
+                    invalid_parameters[parameter_name] = value
+
+                    with self.subTest(
+                        method=method,
+                        parameter=parameter_name,
+                        value=value,
+                    ):
+                        report = verify_fluid_result(
+                            method,
+                            invalid_parameters,
+                            result,
+                        )
+
+                        self.assertFalse(report.passed)
+
+    def test_equivalent_pipe_resistance_invalid_pipe_counts_are_rejected(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        invalid_counts = [
+            1,
+            6,
+            2.5,
+            True,
+            float("nan"),
+            float("inf"),
+            "2",
+            None,
+        ]
+
+        for method in methods:
+            parameters, result = self.cases[method]
+
+            for pipe_count in invalid_counts:
+                invalid_parameters = dict(parameters)
+                invalid_parameters["pipe_count"] = pipe_count
+
+                with self.subTest(
+                    method=method,
+                    pipe_count=pipe_count,
+                ):
+                    report = verify_fluid_result(
+                        method,
+                        invalid_parameters,
+                        result,
+                    )
+
+                    self.assertFalse(report.passed)
+
+    def test_equivalent_pipe_resistance_missing_and_extra_parameters_are_rejected(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            parameters, result = self.cases[method]
+
+            missing = dict(parameters)
+            missing.pop("pipe_2_diameter_m")
+
+            extra = {
+                **parameters,
+                "unexpected_parameter": 123,
+            }
+
+            for invalid_parameters in (missing, extra):
+                with self.subTest(
+                    method=method,
+                    parameters=invalid_parameters,
+                ):
+                    report = verify_fluid_result(
+                        method,
+                        invalid_parameters,
+                        result,
+                    )
+
+                    self.assertFalse(report.passed)
+
+    def test_equivalent_pipe_resistance_overflow_fails_verification_safely(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            parameters, valid_result = self.cases[method]
+
+            overflow_parameters = dict(parameters)
+            overflow_parameters["pipe_1_diameter_m"] = 1e-100
+
+            with self.subTest(method=method, failure="pipe resistance"):
+                report = verify_fluid_result(
+                    method,
+                    overflow_parameters,
+                    valid_result,
+                )
+
+                self.assertFalse(report.passed)
+                self.assertIsNotNone(report.error)
+
+    def test_equivalent_pipe_series_handles_intermediate_overflow(self):
+        parameters, _ = self.cases[
+            "equivalent_pipe_resistance_series"
+        ]
+
+        stable_parameters = dict(parameters)
+        stable_parameters.update(
+            {
+                "pipe_1_length_m": 1e308,
+                "pipe_1_diameter_m": 1e100,
+                "pipe_2_length_m": 1e308,
+                "pipe_2_diameter_m": 1e100,
+            }
+        )
+
+        result = calculate_equivalent_pipe_resistance_series(
+            **stable_parameters
+        )
+
+        report = verify_fluid_result(
+            "equivalent_pipe_resistance_series",
+            stable_parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertIsNone(report.error)
+        self.assertTrue(report.checks)
 
     def test_all_methods_pass_independent_verification(self):
         for method, (parameters, result) in self.cases.items():

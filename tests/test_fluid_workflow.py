@@ -403,10 +403,227 @@ class FluidWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "REJECTED")
 
+    def test_equivalent_pipe_resistance_methods_pass_independent_verification(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(
+                    method,
+                    self.cases[method],
+                )
+
+                self.assertEqual(report.status, "PASS")
+                self.assertTrue(report.validation.valid)
+                self.assertTrue(report.verification.passed)
+                self.assertIsNone(report.error)
+                self.assertEqual(
+                    report.result.quantities["pipe_count"],
+                    2.0,
+                )
+                self.assertGreater(
+                    report.result.quantities["equivalent_resistance_s2_per_m5"],
+                    0.0,
+                )
+
+    def test_equivalent_pipe_resistance_methods_support_five_pipes(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            with self.subTest(method=method):
+                parameters = dict(self.cases[method])
+                parameters["pipe_count"] = 5
+
+                for index in range(3, 6):
+                    parameters.update(
+                        {
+                            f"pipe_{index}_friction_factor": 0.02,
+                            f"pipe_{index}_length_m": 100.0,
+                            f"pipe_{index}_diameter_m": 0.2,
+                        }
+                    )
+
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "PASS")
+                self.assertTrue(report.validation.valid)
+                self.assertTrue(report.verification.passed)
+                self.assertEqual(report.result.quantities["pipe_count"], 5.0)
+
+    def test_equivalent_pipe_resistance_default_gravity_is_expanded(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(
+                    method,
+                    self.cases[method],
+                )
+
+                self.assertEqual(report.status, "PASS")
+                self.assertEqual(
+                    report.result.quantities["gravity_m_s2"],
+                    9.80665,
+                )
+
+    def test_equivalent_pipe_resistance_explicit_gravity_is_respected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            with self.subTest(method=method):
+                parameters = {
+                    **self.cases[method],
+                    "gravity_m_s2": 9.81,
+                }
+
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "PASS")
+                self.assertEqual(
+                    report.result.quantities["gravity_m_s2"],
+                    9.81,
+                )
+
+    def test_equivalent_pipe_resistance_invalid_pipe_counts_are_rejected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            for pipe_count in (1, 6, 2.5, True, False):
+                with self.subTest(
+                    method=method,
+                    pipe_count=pipe_count,
+                ):
+                    parameters = {
+                        **self.cases[method],
+                        "pipe_count": pipe_count,
+                    }
+
+                    report = calculate_fluid_quantity(method, parameters)
+
+                    self.assertEqual(report.status, "REJECTED")
+
+    def test_equivalent_pipe_resistance_missing_pipe_parameter_is_rejected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            parameters = dict(self.cases[method])
+            del parameters["pipe_2_diameter_m"]
+
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "REJECTED")
+                self.assertIn(
+                    "missing",
+                    [issue.code for issue in report.validation.issues],
+                )
+
+    def test_equivalent_pipe_resistance_extra_pipe_parameter_is_rejected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            parameters = {
+                **self.cases[method],
+                "pipe_3_length_m": 50.0,
+            }
+
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "REJECTED")
+                self.assertIn(
+                    "unknown_parameter",
+                    [issue.code for issue in report.validation.issues],
+                )
+
+    def test_equivalent_pipe_resistance_non_positive_pipe_inputs_are_rejected(self):
+        pipe_parameters = (
+            "pipe_1_friction_factor",
+            "pipe_1_length_m",
+            "pipe_1_diameter_m",
+            "pipe_2_friction_factor",
+            "pipe_2_length_m",
+            "pipe_2_diameter_m",
+        )
+
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            for parameter in pipe_parameters:
+                with self.subTest(method=method, parameter=parameter):
+                    parameters = dict(self.cases[method])
+                    parameters[parameter] = 0.0
+
+                    report = calculate_fluid_quantity(method, parameters)
+
+                    self.assertEqual(report.status, "REJECTED")
+                    self.assertIn(
+                        "not_positive",
+                        [issue.code for issue in report.validation.issues],
+                    )
+
+    def test_equivalent_pipe_resistance_non_positive_gravity_is_rejected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            parameters = {
+                **self.cases[method],
+                "gravity_m_s2": 0.0,
+            }
+
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "REJECTED")
+
+    def test_equivalent_pipe_resistance_null_optional_gravity_is_rejected(self):
+        for method in (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        ):
+            parameters = {
+                **self.cases[method],
+                "gravity_m_s2": None,
+            }
+
+            with self.subTest(method=method):
+                report = calculate_fluid_quantity(method, parameters)
+
+                self.assertEqual(report.status, "REJECTED")
+
     def setUp(self):
         self.cases = {
             "fluid_properties": {
                 "density_kg_m3": 1000.0,
+            },
+            "equivalent_pipe_resistance_series": {
+                "pipe_count": 2,
+                "pipe_1_friction_factor": 0.02,
+                "pipe_1_length_m": 100.0,
+                "pipe_1_diameter_m": 0.2,
+                "pipe_2_friction_factor": 0.025,
+                "pipe_2_length_m": 80.0,
+                "pipe_2_diameter_m": 0.15,
+            },
+            "equivalent_pipe_resistance_parallel": {
+                "pipe_count": 2,
+                "pipe_1_friction_factor": 0.02,
+                "pipe_1_length_m": 100.0,
+                "pipe_1_diameter_m": 0.2,
+                "pipe_2_friction_factor": 0.025,
+                "pipe_2_length_m": 80.0,
+                "pipe_2_diameter_m": 0.15,
             },
             "minor_head_loss": {
                 "loss_coefficient": 2.5,

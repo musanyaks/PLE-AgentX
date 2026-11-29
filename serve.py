@@ -477,9 +477,30 @@ TOOLS = [
     tool(
         "calculate_fluid_quantity",
         "Calculate and independently verify fluid mechanics quantities. "
+        "Equivalent pipe resistance supports series and parallel "
+        "arrangements of 2 to 5 circular pipes. Supply pipe_count as "
+        "an integer from 2 to 5, and for each pipe use "
+        "pipe_N_friction_factor (positive Darcy friction factor), "
+        "pipe_N_length_m (positive length), and "
+        "pipe_N_diameter_m (positive internal diameter), where N "
+        "ranges from 1 to pipe_count. gravity_m_s2 defaults to "
+        "9.80665 m/s^2. The result includes each pipe resistance and "
+        "equivalent_resistance_s2_per_m5, where head loss in metres "
+        "equals resistance multiplied by volumetric flow rate squared "
+        "(m^3/s)^2. Series pipes carry common flow and their resistances "
+        "add. Parallel branches share equal head loss and their "
+        "conductances add. These idealized calculations assume steady "
+        "incompressible flow, fixed caller-supplied Darcy friction "
+        "factors, and constant gravity. They exclude minor losses, "
+        "elevation differences, pumps, turbines, and flow-dependent "
+        "friction-factor recalculation. They calculate equivalent "
+        "resistance only, not a complete pipe-network flow distribution "
+        "or design. "
         "Methods: fluid_properties, hydrostatic_pressure, continuity, "
         "bernoulli, reynolds_number, flow_regime, darcy_friction_factor, "
-        "darcy_weisbach_head_loss, minor_head_loss. "
+        "darcy_weisbach_head_loss, minor_head_loss, "
+        "equivalent_pipe_resistance_series, "
+        "equivalent_pipe_resistance_parallel. "
         "Minor head loss requires a non-negative dimensionless "
         "loss_coefficient K, non-negative reference mean velocity_m_s, "
         "and positive density_kg_m3. gravity_m_s2 defaults to "
@@ -545,6 +566,8 @@ TOOLS = [
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
+                "equivalent_pipe_resistance_series",
+                "equivalent_pipe_resistance_parallel",
             ],
         },
         parameters={
