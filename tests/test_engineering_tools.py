@@ -927,7 +927,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_eleven_methods(self):
+    async def test_fluid_tool_schema_declares_twelve_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -948,6 +948,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
+                "combined_pipe_head_loss",
                 "equivalent_pipe_resistance_series",
                 "equivalent_pipe_resistance_parallel",
             ],

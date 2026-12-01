@@ -743,6 +743,182 @@ def calculate_minor_head_loss(
         ),
     )
 
+def calculate_combined_pipe_head_loss(
+    darcy_friction_factor: float,
+    pipe_length_m: float,
+    pipe_diameter_m: float,
+    velocity_m_s: float,
+    loss_coefficients: list[float],
+    density_kg_m3: float,
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+) -> FluidResult:
+    """Calculate combined distributed and localized pipe-system losses."""
+
+    _validate_positive(
+        darcy_friction_factor=darcy_friction_factor,
+        pipe_length_m=pipe_length_m,
+        pipe_diameter_m=pipe_diameter_m,
+        density_kg_m3=density_kg_m3,
+        gravity_m_s2=gravity_m_s2,
+    )
+    _validate_non_negative(velocity_m_s=velocity_m_s)
+
+    if not isinstance(loss_coefficients, list):
+        raise TypeError("loss_coefficients must be a list of numbers.")
+
+    validated_coefficients = []
+    for index, coefficient in enumerate(loss_coefficients):
+        if isinstance(coefficient, bool) or not isinstance(coefficient, (int, float)):
+            raise ValueError(
+                f"loss_coefficients[{index}] must be a finite number."
+            )
+
+        try:
+            finite = math.isfinite(coefficient)
+        except (OverflowError, TypeError, ValueError):
+            finite = False
+
+        if not finite or coefficient < 0:
+            raise ValueError(
+                f"loss_coefficients[{index}] must be finite and non-negative."
+            )
+
+        validated_coefficients.append(float(coefficient))
+
+    try:
+        minor_coefficient = math.fsum(validated_coefficients)
+    except (OverflowError, ValueError) as exc:
+        raise ArithmeticError(
+            "Total minor-loss coefficient is not representable."
+        ) from exc
+
+    if not math.isfinite(minor_coefficient):
+        raise ArithmeticError("Total minor-loss coefficient is not finite.")
+
+    major_coefficient = _positive_float_from_log(
+        math.log(darcy_friction_factor)
+        + math.log(pipe_length_m)
+        - math.log(pipe_diameter_m),
+        "Major-loss coefficient",
+    )
+
+    try:
+        total_coefficient = math.fsum((major_coefficient, minor_coefficient))
+    except (OverflowError, ValueError) as exc:
+        raise ArithmeticError(
+            "Total pipe-loss coefficient is not representable."
+        ) from exc
+
+    if not math.isfinite(total_coefficient) or total_coefficient <= 0:
+        raise ArithmeticError(
+            "Total pipe-loss coefficient is not finite and positive."
+        )
+
+    if velocity_m_s == 0:
+        major_head_loss = 0.0
+        minor_head_loss = 0.0
+        total_head_loss = 0.0
+        pressure_drop = 0.0
+    else:
+        log_velocity_squared = 2.0 * math.log(velocity_m_s)
+        log_dynamic_head = (
+            log_velocity_squared
+            - math.log(2.0)
+            - math.log(gravity_m_s2)
+        )
+
+        major_head_loss = _positive_float_from_log(
+            math.log(major_coefficient) + log_dynamic_head,
+            "Major head loss",
+        )
+
+        minor_head_loss = (
+            0.0
+            if minor_coefficient == 0
+            else _positive_float_from_log(
+                math.log(minor_coefficient) + log_dynamic_head,
+                "Minor head loss",
+            )
+        )
+
+        total_head_loss = _positive_float_from_log(
+            math.log(total_coefficient) + log_dynamic_head,
+            "Total head loss",
+        )
+
+        # Prefer direct evaluation for normal engineering values to
+        # minimize rounding error. Retain log-domain evaluation as a
+        # fallback for extreme values or intermediate underflow/overflow.
+        try:
+            direct_pressure_drop = (
+                density_kg_m3
+                * total_coefficient
+                * velocity_m_s**2
+                / 2.0
+            )
+        except OverflowError:
+            direct_pressure_drop = None
+
+        if (
+            direct_pressure_drop is not None
+            and math.isfinite(direct_pressure_drop)
+            and direct_pressure_drop > 0
+        ):
+            pressure_drop = direct_pressure_drop
+        else:
+            pressure_drop = _positive_float_from_log(
+                math.log(density_kg_m3)
+                + math.log(total_coefficient)
+                + log_velocity_squared
+                - math.log(2.0),
+                "Combined pipe pressure drop",
+            )
+
+    return _build_result(
+        method="combined_pipe_head_loss",
+        quantities={
+            "darcy_friction_factor": float(darcy_friction_factor),
+            "pipe_length_m": float(pipe_length_m),
+            "pipe_diameter_m": float(pipe_diameter_m),
+            "velocity_m_s": float(velocity_m_s),
+            "density_kg_m3": float(density_kg_m3),
+            "gravity_m_s2": float(gravity_m_s2),
+            "major_loss_coefficient": major_coefficient,
+            "minor_loss_coefficient": minor_coefficient,
+            "total_loss_coefficient": total_coefficient,
+            "major_head_loss_m": major_head_loss,
+            "minor_head_loss_m": minor_head_loss,
+            "total_head_loss_m": total_head_loss,
+            "pressure_drop_pa": pressure_drop,
+        },
+        units={
+            "darcy_friction_factor": "dimensionless",
+            "pipe_length_m": "m",
+            "pipe_diameter_m": "m",
+            "velocity_m_s": "m/s",
+            "density_kg_m3": "kg/m^3",
+            "gravity_m_s2": "m/s^2",
+            "major_loss_coefficient": "dimensionless",
+            "minor_loss_coefficient": "dimensionless",
+            "total_loss_coefficient": "dimensionless",
+            "major_head_loss_m": "m",
+            "minor_head_loss_m": "m",
+            "total_head_loss_m": "m",
+            "pressure_drop_pa": "Pa",
+        },
+        assumptions=(
+            "Flow is steady and incompressible.",
+            "The pipe is circular and has constant internal diameter.",
+            "The supplied friction factor is the Darcy friction factor.",
+            "The Darcy friction factor is constant over the pipe length.",
+            "All local loss coefficients use the same reference mean velocity.",
+            "The supplied loss coefficients are dimensionless and constant.",
+            "Fluid density and gravitational acceleration are constant.",
+            "Elevation changes and pump or turbine effects are excluded.",
+        ),
+    )
+
+
 def _positive_float_from_log(log_value: float, quantity_name: str) -> float:
     """Convert a logarithmic positive value to float without silent underflow."""
 

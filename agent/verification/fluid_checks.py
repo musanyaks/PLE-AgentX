@@ -741,6 +741,198 @@ def verify_fluid_result(
                 "pressure_drop_pa": "Pa",
             }
 
+        elif method == "combined_pipe_head_loss":
+            required = {
+                "darcy_friction_factor",
+                "pipe_length_m",
+                "pipe_diameter_m",
+                "velocity_m_s",
+                "loss_coefficients",
+                "density_kg_m3",
+                "gravity_m_s2",
+            }
+
+            if set(parameters) != required:
+                return _failed_report(
+                    method,
+                    f"Expected exactly these parameters: {sorted(required)}.",
+                )
+
+            friction_factor = parameters["darcy_friction_factor"]
+            length = parameters["pipe_length_m"]
+            diameter = parameters["pipe_diameter_m"]
+            velocity = parameters["velocity_m_s"]
+            coefficients = parameters["loss_coefficients"]
+            density = parameters["density_kg_m3"]
+            gravity = parameters["gravity_m_s2"]
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (
+                    friction_factor,
+                    length,
+                    diameter,
+                    density,
+                    gravity,
+                )
+            ):
+                return _failed_report(
+                    method,
+                    "Friction factor, pipe dimensions, density and gravity "
+                    "must be finite and positive.",
+                )
+
+            if not (
+                is_finite_number(velocity)
+                and velocity >= 0
+            ):
+                return _failed_report(
+                    method,
+                    "Mean velocity must be finite and non-negative.",
+                )
+
+            if not isinstance(coefficients, list):
+                return _failed_report(
+                    method,
+                    "Loss coefficients must be supplied as a list.",
+                )
+
+            for index, coefficient in enumerate(coefficients):
+                if isinstance(coefficient, bool) or not isinstance(
+                    coefficient, (int, float)
+                ):
+                    return _failed_report(
+                        method,
+                        f"Loss coefficient at index {index} must be numeric.",
+                    )
+
+                if not math.isfinite(coefficient) or coefficient < 0:
+                    return _failed_report(
+                        method,
+                        f"Loss coefficient at index {index} must be finite "
+                        "and non-negative.",
+                    )
+
+            # Independently reconstruct the Darcy major-loss coefficient.
+            log_major_coefficient = (
+                math.log(float(friction_factor))
+                + math.log(float(length))
+                - math.log(float(diameter))
+            )
+            major_coefficient = _independent_positive_float_from_log(
+                log_major_coefficient,
+                "Major-loss coefficient",
+            )
+
+            # Sum local loss coefficients independently and accurately.
+            minor_coefficient = math.fsum(
+                float(value) for value in coefficients
+            )
+            total_coefficient = math.fsum(
+                (major_coefficient, minor_coefficient)
+            )
+
+            if not all(
+                math.isfinite(value) and value >= 0
+                for value in (
+                    major_coefficient,
+                    minor_coefficient,
+                    total_coefficient,
+                )
+            ):
+                return _failed_report(
+                    method,
+                    "Independent loss coefficients are non-finite or invalid.",
+                )
+
+            # Independently calculate head losses. Zero velocity is handled
+            # explicitly to avoid taking the logarithm of zero.
+            if velocity == 0:
+                major_head_loss = 0.0
+                minor_head_loss = 0.0
+                total_head_loss = 0.0
+                pressure_drop = 0.0
+            else:
+                log_dynamic_head = (
+                    2.0 * math.log(float(velocity))
+                    - math.log(2.0)
+                    - math.log(float(gravity))
+                )
+
+                major_head_loss = _independent_positive_float_from_log(
+                    log_major_coefficient + log_dynamic_head,
+                    "Major head loss",
+                )
+
+                if minor_coefficient == 0:
+                    minor_head_loss = 0.0
+                else:
+                    minor_head_loss = _independent_positive_float_from_log(
+                        math.log(minor_coefficient) + log_dynamic_head,
+                        "Minor head loss",
+                    )
+
+                total_head_loss = _independent_positive_float_from_log(
+                    math.log(total_coefficient) + log_dynamic_head,
+                    "Total head loss",
+                )
+
+                # Cancel gravity algebraically in the pressure equation.
+                pressure_drop = _independent_positive_float_from_log(
+                    math.log(float(density))
+                    + math.log(total_coefficient)
+                    + 2.0 * math.log(float(velocity))
+                    - math.log(2.0),
+                    "Combined pressure drop",
+                )
+
+            if not all(
+                math.isfinite(value)
+                for value in (
+                    major_head_loss,
+                    minor_head_loss,
+                    total_head_loss,
+                    pressure_drop,
+                )
+            ):
+                return _failed_report(
+                    method,
+                    "Independent combined head-loss or pressure-drop "
+                    "result is non-finite.",
+                )
+
+            expected = {
+                "darcy_friction_factor": float(friction_factor),
+                "pipe_length_m": float(length),
+                "pipe_diameter_m": float(diameter),
+                "velocity_m_s": float(velocity),
+                "density_kg_m3": float(density),
+                "gravity_m_s2": float(gravity),
+                "major_loss_coefficient": major_coefficient,
+                "minor_loss_coefficient": minor_coefficient,
+                "total_loss_coefficient": total_coefficient,
+                "major_head_loss_m": major_head_loss,
+                "minor_head_loss_m": minor_head_loss,
+                "total_head_loss_m": total_head_loss,
+                "pressure_drop_pa": pressure_drop,
+            }
+
+            expected_units = {
+                "darcy_friction_factor": "dimensionless",
+                "pipe_length_m": "m",
+                "pipe_diameter_m": "m",
+                "velocity_m_s": "m/s",
+                "density_kg_m3": "kg/m^3",
+                "gravity_m_s2": "m/s^2",
+                "major_loss_coefficient": "dimensionless",
+                "minor_loss_coefficient": "dimensionless",
+                "total_loss_coefficient": "dimensionless",
+                "major_head_loss_m": "m",
+                "minor_head_loss_m": "m",
+                "total_head_loss_m": "m",
+                "pressure_drop_pa": "Pa",
+            }
+
         elif method in {
             "equivalent_pipe_resistance_series",
             "equivalent_pipe_resistance_parallel",

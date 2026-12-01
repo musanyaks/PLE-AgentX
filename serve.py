@@ -500,7 +500,15 @@ TOOLS = [
         "bernoulli, reynolds_number, flow_regime, darcy_friction_factor, "
         "darcy_weisbach_head_loss, minor_head_loss, "
         "equivalent_pipe_resistance_series, "
-        "equivalent_pipe_resistance_parallel. "
+        "equivalent_pipe_resistance_parallel, combined_pipe_head_loss. "
+        "Combined pipe head loss calculates Darcy-Weisbach distributed "
+        "friction loss plus localized losses from a list of non-negative "
+        "dimensionless loss_coefficients. It requires positive Darcy "
+        "friction factor, pipe length, pipe diameter, and density, plus "
+        "non-negative mean velocity. All minor-loss coefficients must use "
+        "the same reference velocity. It returns major, minor, and total "
+        "head-loss coefficients, head losses, and pressure drop. Gravity "
+        "defaults to 9.80665 m/s^2. "
         "Minor head loss requires a non-negative dimensionless "
         "loss_coefficient K, non-negative reference mean velocity_m_s, "
         "and positive density_kg_m3. gravity_m_s2 defaults to "
@@ -566,6 +574,7 @@ TOOLS = [
                 "darcy_friction_factor",
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
+                "combined_pipe_head_loss",
                 "equivalent_pipe_resistance_series",
                 "equivalent_pipe_resistance_parallel",
             ],
@@ -573,6 +582,19 @@ TOOLS = [
         parameters={
             "type": "object",
             "description": "Method-specific fluid inputs in SI units.",
+            "properties": {
+                "loss_coefficients": {
+                    "type": "array",
+                    "description": (
+                        "Non-negative dimensionless local-loss coefficients; "
+                        "all must use the same reference velocity."
+                    ),
+                    "items": {
+                        "type": "number",
+                        "minimum": 0,
+                    },
+                },
+            },
             "additionalProperties": {"type": "number"},
         },
         tolerance={

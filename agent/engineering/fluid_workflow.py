@@ -16,6 +16,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_darcy_friction_factor,
     calculate_darcy_weisbach_head_loss,
     calculate_minor_head_loss,
+    calculate_combined_pipe_head_loss,
     calculate_equivalent_pipe_resistance_series,
     calculate_equivalent_pipe_resistance_parallel,
 )
@@ -103,6 +104,20 @@ FLUID_SPECIFICATIONS = {
     "minor_head_loss": (
         ParameterSpec("loss_coefficient", numeric=True, minimum=0.0),
         ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+    ),
+    "combined_pipe_head_loss": (
+        ParameterSpec("darcy_friction_factor", numeric=True, minimum=0.0),
+        ParameterSpec("pipe_length_m", numeric=True, minimum=0.0),
+        ParameterSpec("pipe_diameter_m", numeric=True, minimum=0.0),
+        ParameterSpec("velocity_m_s", numeric=True, minimum=0.0),
+        ParameterSpec("loss_coefficients"),
         ParameterSpec("density_kg_m3", numeric=True, minimum=0.0),
         ParameterSpec(
             "gravity_m_s2",
@@ -200,6 +215,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "darcy_friction_factor": calculate_darcy_friction_factor,
     "darcy_weisbach_head_loss": calculate_darcy_weisbach_head_loss,
     "minor_head_loss": calculate_minor_head_loss,
+    "combined_pipe_head_loss": calculate_combined_pipe_head_loss,
 }
 
 
@@ -215,6 +231,9 @@ FLUID_DEFAULTS = {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
     },
     "minor_head_loss": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+    },
+    "combined_pipe_head_loss": {
         "gravity_m_s2": STANDARD_GRAVITY_M_S2,
     },
     "hydrostatic_pressure": {
@@ -244,6 +263,13 @@ FLUID_STRICTLY_POSITIVE = {
         "dynamic_viscosity_pa_s",
     },
     "minor_head_loss": {
+        "density_kg_m3",
+        "gravity_m_s2",
+    },
+    "combined_pipe_head_loss": {
+        "darcy_friction_factor",
+        "pipe_length_m",
+        "pipe_diameter_m",
         "density_kg_m3",
         "gravity_m_s2",
     },
@@ -384,6 +410,48 @@ def calculate_fluid_quantity(
                     f"Optional parameter '{name}' cannot be null when supplied.",
                 )
             )
+
+    if method == "combined_pipe_head_loss" and "loss_coefficients" in parameters:
+        coefficients = parameters["loss_coefficients"]
+
+        if not isinstance(coefficients, list):
+            issues.append(
+                ValidationIssue(
+                    "loss_coefficients",
+                    "invalid_type",
+                    "Loss coefficients must be supplied as a list of numbers.",
+                )
+            )
+        else:
+            for index, coefficient in enumerate(coefficients):
+                parameter_name = f"loss_coefficients[{index}]"
+
+                if isinstance(coefficient, bool) or not isinstance(
+                    coefficient, (int, float)
+                ):
+                    issues.append(
+                        ValidationIssue(
+                            parameter_name,
+                            "not_numeric",
+                            f"'{parameter_name}' must be a numeric value.",
+                        )
+                    )
+                elif not is_finite_number(coefficient):
+                    issues.append(
+                        ValidationIssue(
+                            parameter_name,
+                            "not_finite",
+                            f"'{parameter_name}' must be finite.",
+                        )
+                    )
+                elif coefficient < 0:
+                    issues.append(
+                        ValidationIssue(
+                            parameter_name,
+                            "below_minimum",
+                            f"'{parameter_name}' must be non-negative.",
+                        )
+                    )
 
     for name in FLUID_STRICTLY_POSITIVE[method]:
         value = parameters.get(name)
