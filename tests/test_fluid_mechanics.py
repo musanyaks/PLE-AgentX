@@ -1501,6 +1501,63 @@ class EquivalentPipeResistanceTests(unittest.TestCase):
             places=12,
         )
 
+
+    def test_series_equivalent_resistance_matches_total_head_loss(self):
+        parameters = {
+            "pipe_1_friction_factor": 0.02,
+            "pipe_1_length_m": 100.0,
+            "pipe_1_diameter_m": 0.2,
+            "pipe_2_friction_factor": 0.025,
+            "pipe_2_length_m": 50.0,
+            "pipe_2_diameter_m": 0.08,
+            "pipe_3_friction_factor": 0.03,
+            "pipe_3_length_m": 150.0,
+            "pipe_3_diameter_m": 0.15,
+            "pipe_4_friction_factor": 0.018,
+            "pipe_4_length_m": 75.0,
+            "pipe_4_diameter_m": 0.12,
+            "pipe_5_friction_factor": 0.022,
+            "pipe_5_length_m": 200.0,
+            "pipe_5_diameter_m": 0.1,
+        }
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=5,
+            **parameters,
+        )
+
+        flow_rate_m3_s = 0.025
+
+        individual_head_losses = []
+
+        for index in range(1, 6):
+            resistance = result.quantities[
+                f"pipe_{index}_resistance_s2_per_m5"
+            ]
+
+            head_loss = resistance * flow_rate_m3_s**2
+            individual_head_losses.append(head_loss)
+
+            with self.subTest(pipe=index):
+                self.assertGreater(head_loss, 0.0)
+
+        total_head_loss = math.fsum(individual_head_losses)
+
+        equivalent_resistance = result.quantities[
+            "equivalent_resistance_s2_per_m5"
+        ]
+
+        equivalent_head_loss = (
+            equivalent_resistance * flow_rate_m3_s**2
+        )
+
+        self.assertAlmostEqual(
+            equivalent_head_loss,
+            total_head_loss,
+            places=10,
+        )
+
+
     def test_resistance_calculation_handles_intermediate_overflow(self):
         parameters = self.pipe_parameters(
             friction_factor=1e250,
