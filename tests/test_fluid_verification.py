@@ -793,6 +793,67 @@ class FluidVerificationTests(unittest.TestCase):
 
                     self.assertFalse(report.passed)
 
+
+    def test_tampered_fifth_pipe_resistance_is_rejected(self):
+        parameters = {
+            "pipe_count": 5,
+            "gravity_m_s2": 9.80665,
+            "pipe_1_friction_factor": 0.020,
+            "pipe_1_length_m": 100.0,
+            "pipe_1_diameter_m": 0.10,
+            "pipe_2_friction_factor": 0.025,
+            "pipe_2_length_m": 80.0,
+            "pipe_2_diameter_m": 0.08,
+            "pipe_3_friction_factor": 0.022,
+            "pipe_3_length_m": 120.0,
+            "pipe_3_diameter_m": 0.12,
+            "pipe_4_friction_factor": 0.030,
+            "pipe_4_length_m": 60.0,
+            "pipe_4_diameter_m": 0.09,
+            "pipe_5_friction_factor": 0.018,
+            "pipe_5_length_m": 150.0,
+            "pipe_5_diameter_m": 0.11,
+        }
+
+        methods = (
+            (
+                "equivalent_pipe_resistance_series",
+                calculate_equivalent_pipe_resistance_series,
+            ),
+            (
+                "equivalent_pipe_resistance_parallel",
+                calculate_equivalent_pipe_resistance_parallel,
+            ),
+        )
+
+        for method, calculator in methods:
+            with self.subTest(method=method):
+                result = calculator(**parameters)
+
+                valid_report = verify_fluid_result(
+                    method,
+                    parameters,
+                    result,
+                )
+                self.assertTrue(valid_report.passed, valid_report.error)
+
+                quantities = dict(result.quantities)
+                quantities["pipe_5_resistance_s2_per_m5"] *= 1.1
+
+                tampered_result = replace(
+                    result,
+                    quantities=quantities,
+                )
+
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    tampered_result,
+                )
+
+                self.assertFalse(report.passed)
+
+
     def test_equivalent_pipe_resistance_invalid_inputs_are_rejected(self):
         methods = (
             "equivalent_pipe_resistance_series",
@@ -1022,6 +1083,33 @@ class FluidVerificationTests(unittest.TestCase):
 
         self.assertFalse(report.passed)
         self.assertIn("units", report.error.lower())
+
+    def test_equivalent_pipe_resistance_wrong_units_are_rejected(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+
+        for method in methods:
+            with self.subTest(method=method):
+                parameters, result = self.cases[method]
+
+                units = dict(result.units)
+                units["equivalent_resistance_s2_per_m5"] = "m"
+
+                tampered = replace(
+                    result,
+                    units=units,
+                )
+
+                report = verify_fluid_result(
+                    method,
+                    parameters,
+                    tampered,
+                )
+
+                self.assertFalse(report.passed)
+                self.assertIn("units", report.error.lower())
 
     def test_missing_quantity_is_rejected(self):
         parameters, result = self.cases["hydrostatic_pressure"]
