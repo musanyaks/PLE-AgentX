@@ -106,6 +106,34 @@ def _compare_categorical(
     )
 
 
+def _independent_positive_float_from_log(
+    log_value: float,
+    quantity_name: str,
+) -> float:
+    """Convert a log-domain result to a representable positive float."""
+
+    minimum_positive = math.nextafter(0.0, 1.0)
+    maximum_finite = float.fromhex("0x1.fffffffffffffp+1023")
+
+    if (
+        not math.isfinite(log_value)
+        or log_value < math.log(minimum_positive)
+        or log_value > math.log(maximum_finite)
+    ):
+        raise ArithmeticError(
+            f"{quantity_name} is outside the representable positive float range."
+        )
+
+    value = math.exp(log_value)
+
+    if not math.isfinite(value) or value <= 0.0:
+        raise ArithmeticError(
+            f"{quantity_name} is non-finite or non-positive."
+        )
+
+    return value
+
+
 def _failed_report(method: str, error: str) -> FluidVerificationReport:
     return FluidVerificationReport(
         method=method,
@@ -644,15 +672,42 @@ def verify_fluid_result(
                     "Mean velocity must be finite and non-negative.",
                 )
 
-            # Independent Darcy-Weisbach head-loss calculation.
-            friction_head_loss = (
-                friction_factor
-                * (length / diameter)
-                * (velocity ** 2 / (2.0 * gravity))
-            )
+            # Independent Darcy-Weisbach calculation in the log domain.
+            # Handle zero velocity separately because log(0) is undefined.
+            if velocity == 0:
+                friction_head_loss = 0.0
+                pressure_drop = 0.0
+            else:
+                log_velocity_squared = 2.0 * math.log(float(velocity))
 
-            # Independent pressure-drop calculation.
-            pressure_drop = density * gravity * friction_head_loss
+                log_head_loss = (
+                    math.log(float(friction_factor))
+                    + math.log(float(length))
+                    - math.log(float(diameter))
+                    + log_velocity_squared
+                    - math.log(2.0)
+                    - math.log(float(gravity))
+                )
+
+                friction_head_loss = _independent_positive_float_from_log(
+                    log_head_loss,
+                    "Darcy-Weisbach friction head loss",
+                )
+
+                # Algebraically cancel gravity to avoid intermediate overflow.
+                log_pressure_drop = (
+                    math.log(float(density))
+                    + math.log(float(friction_factor))
+                    + math.log(float(length))
+                    + log_velocity_squared
+                    - math.log(2.0)
+                    - math.log(float(diameter))
+                )
+
+                pressure_drop = _independent_positive_float_from_log(
+                    log_pressure_drop,
+                    "Darcy-Weisbach pressure drop",
+                )
 
             if not all(
                 math.isfinite(value)

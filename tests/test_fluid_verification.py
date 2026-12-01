@@ -546,6 +546,88 @@ class FluidVerificationTests(unittest.TestCase):
             ),
         }
 
+    def test_darcy_verifier_handles_intermediate_length_diameter_overflow(self):
+        parameters = {
+            "darcy_friction_factor": 1e-308,
+            "pipe_length_m": 1e308,
+            "pipe_diameter_m": 1e-308,
+            "velocity_m_s": 1.0,
+            "density_kg_m3": 1.0,
+            "gravity_m_s2": 1.0,
+        }
+        result = calculate_darcy_weisbach_head_loss(**parameters)
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+
+    def test_darcy_verifier_handles_intermediate_density_gravity_overflow(self):
+        parameters = {
+            "darcy_friction_factor": 1.0,
+            "pipe_length_m": 1.0,
+            "pipe_diameter_m": 1.0,
+            "velocity_m_s": 2.0 ** 0.5,
+            "density_kg_m3": 1e308,
+            "gravity_m_s2": 1e307,
+        }
+        result = calculate_darcy_weisbach_head_loss(**parameters)
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+
+    def test_darcy_verifier_accepts_zero_velocity(self):
+        parameters = {
+            "darcy_friction_factor": 0.02,
+            "pipe_length_m": 10.0,
+            "pipe_diameter_m": 0.1,
+            "velocity_m_s": 0.0,
+            "density_kg_m3": 1000.0,
+            "gravity_m_s2": 9.80665,
+        }
+
+        result = calculate_darcy_weisbach_head_loss(**parameters)
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertEqual(result.quantities["friction_head_loss_m"], 0.0)
+        self.assertEqual(result.quantities["pressure_drop_pa"], 0.0)
+
+    def test_darcy_verifier_rejects_unrepresentable_positive_result(self):
+        parameters = {
+            "darcy_friction_factor": 1.0,
+            "pipe_length_m": 1e308,
+            "pipe_diameter_m": 1e-308,
+            "velocity_m_s": 1e308,
+            "density_kg_m3": 1.0,
+            "gravity_m_s2": 1.0,
+        }
+
+        _, result = self.cases["darcy_weisbach_head_loss"]
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            result,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIsNotNone(report.error)
+        self.assertIn("outside the representable positive float range", report.error)
+
     def test_darcy_weisbach_head_loss_is_independently_verified(self):
         parameters, result = self.cases["darcy_weisbach_head_loss"]
 
