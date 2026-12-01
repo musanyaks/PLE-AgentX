@@ -585,6 +585,54 @@ class FluidVerificationTests(unittest.TestCase):
 
                 self.assertFalse(report.passed)
 
+    def test_darcy_weisbach_wrong_units_are_rejected(self):
+        parameters, result = self.cases["darcy_weisbach_head_loss"]
+
+        units = dict(result.units)
+        units["friction_head_loss_m"] = "Pa"
+
+        tampered_result = replace(
+            result,
+            units=units,
+        )
+
+        report = verify_fluid_result(
+            "darcy_weisbach_head_loss",
+            parameters,
+            tampered_result,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("units", report.error.lower())
+
+    def test_tampered_darcy_weisbach_input_quantities_are_rejected(self):
+        parameters, result = self.cases["darcy_weisbach_head_loss"]
+
+        for quantity in (
+            "darcy_friction_factor",
+            "pipe_length_m",
+            "pipe_diameter_m",
+            "velocity_m_s",
+            "density_kg_m3",
+            "gravity_m_s2",
+        ):
+            with self.subTest(quantity=quantity):
+                tampered_result = replace(
+                    result,
+                    quantities={
+                        **result.quantities,
+                        quantity: result.quantities[quantity] + 1.0,
+                    },
+                )
+
+                report = verify_fluid_result(
+                    "darcy_weisbach_head_loss",
+                    parameters,
+                    tampered_result,
+                )
+
+                self.assertFalse(report.passed)
+
     def test_darcy_weisbach_missing_and_extra_parameters_are_rejected(self):
         parameters, result = self.cases["darcy_weisbach_head_loss"]
 
