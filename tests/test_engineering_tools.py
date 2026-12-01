@@ -35,11 +35,45 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         data = json.loads(result)
         self.assertEqual(data["status"], "PASS")
         self.assertTrue(data["verification"]["passed"])
+
+        quantities = data["result"]["quantities"]
+        units = data["result"]["units"]
+
         self.assertGreater(
-            data["result"]["quantities"][
-                "equivalent_resistance_s2_per_m5"
-            ],
+            quantities["pipe_1_resistance_s2_per_m5"],
             0.0,
+        )
+        self.assertGreater(
+            quantities["pipe_2_resistance_s2_per_m5"],
+            0.0,
+        )
+        self.assertGreater(
+            quantities["equivalent_resistance_s2_per_m5"],
+            0.0,
+        )
+
+        self.assertNotEqual(
+            quantities["pipe_1_resistance_s2_per_m5"],
+            quantities["pipe_2_resistance_s2_per_m5"],
+        )
+        self.assertEqual(
+            units["pipe_1_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertEqual(
+            units["pipe_2_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertEqual(
+            units["equivalent_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertTrue(data["verification"]["checks"])
+        self.assertTrue(
+            all(
+                check["passed"]
+                for check in data["verification"]["checks"]
+            )
         )
 
     async def test_equivalent_pipe_parallel_tool_passes_verification(self):
@@ -62,11 +96,45 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         data = json.loads(result)
         self.assertEqual(data["status"], "PASS")
         self.assertTrue(data["verification"]["passed"])
+
+        quantities = data["result"]["quantities"]
+        units = data["result"]["units"]
+
         self.assertGreater(
-            data["result"]["quantities"][
-                "equivalent_resistance_s2_per_m5"
-            ],
+            quantities["pipe_1_resistance_s2_per_m5"],
             0.0,
+        )
+        self.assertGreater(
+            quantities["pipe_2_resistance_s2_per_m5"],
+            0.0,
+        )
+        self.assertGreater(
+            quantities["equivalent_resistance_s2_per_m5"],
+            0.0,
+        )
+
+        self.assertNotEqual(
+            quantities["pipe_1_resistance_s2_per_m5"],
+            quantities["pipe_2_resistance_s2_per_m5"],
+        )
+        self.assertEqual(
+            units["pipe_1_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertEqual(
+            units["pipe_2_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertEqual(
+            units["equivalent_resistance_s2_per_m5"],
+            "s^2/m^5",
+        )
+        self.assertTrue(data["verification"]["checks"])
+        self.assertTrue(
+            all(
+                check["passed"]
+                for check in data["verification"]["checks"]
+            )
         )
 
     async def test_equivalent_pipe_tool_rejects_invalid_pipe_count(self):
