@@ -1,6 +1,7 @@
 """Tests for core fluid mechanics calculations."""
 
 import json
+import math
 import unittest
 from dataclasses import asdict
 
@@ -16,6 +17,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_minor_head_loss,
     calculate_equivalent_pipe_resistance_series,
     calculate_equivalent_pipe_resistance_parallel,
+    _positive_float_from_log,
 )
 
 
@@ -1435,6 +1437,45 @@ class EquivalentPipeResistanceTests(unittest.TestCase):
                 pipe_count=2,
                 **parameters,
             )
+
+    def test_positive_float_from_log_accepts_representable_boundaries(self):
+        minimum_positive = math.nextafter(0.0, 1.0)
+        maximum_finite = float.fromhex("0x1.fffffffffffffp+1023")
+
+        boundary_cases = (
+            ("minimum", math.log(minimum_positive)),
+            ("maximum", math.log(maximum_finite)),
+        )
+
+        for name, log_value in boundary_cases:
+            with self.subTest(boundary=name):
+                result = _positive_float_from_log(
+                    log_value,
+                    f"{name} boundary",
+                )
+
+                self.assertTrue(math.isfinite(result))
+                self.assertGreater(result, 0.0)
+
+    def test_positive_float_from_log_rejects_values_outside_boundaries(self):
+        minimum_positive = math.nextafter(0.0, 1.0)
+        maximum_finite = float.fromhex("0x1.fffffffffffffp+1023")
+
+        boundary_cases = (
+            ("below minimum", math.nextafter(
+                math.log(minimum_positive),
+                -math.inf,
+            )),
+            ("above maximum", math.nextafter(
+                math.log(maximum_finite),
+                math.inf,
+            )),
+        )
+
+        for name, log_value in boundary_cases:
+            with self.subTest(boundary=name):
+                with self.assertRaises(ArithmeticError):
+                    _positive_float_from_log(log_value, name)
 
 if __name__ == "__main__":
 
