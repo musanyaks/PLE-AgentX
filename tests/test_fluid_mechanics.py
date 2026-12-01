@@ -1029,6 +1029,58 @@ class DarcyWeisbachHeadLossTests(unittest.TestCase):
                         0.02, 100.0, 0.1, value, 1000.0
                     )
 
+    def test_head_loss_handles_intermediate_length_diameter_overflow(self):
+        result = calculate_darcy_weisbach_head_loss(
+            darcy_friction_factor=1e-308,
+            pipe_length_m=1e308,
+            pipe_diameter_m=1e-308,
+            velocity_m_s=1.0,
+            density_kg_m3=1.0,
+            gravity_m_s2=1.0,
+        )
+
+        expected_head_loss = 5e307
+        expected_pressure_drop = 5e307
+
+        self.assertAlmostEqual(
+            result.quantities["friction_head_loss_m"]
+            / expected_head_loss,
+            1.0,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            result.quantities["pressure_drop_pa"]
+            / expected_pressure_drop,
+            1.0,
+            places=12,
+        )
+
+    def test_pressure_drop_handles_intermediate_density_gravity_overflow(self):
+        result = calculate_darcy_weisbach_head_loss(
+            darcy_friction_factor=1.0,
+            pipe_length_m=1.0,
+            pipe_diameter_m=1.0,
+            velocity_m_s=2.0 ** 0.5,
+            density_kg_m3=1e308,
+            gravity_m_s2=1e307,
+        )
+
+        expected_head_loss = 1e-307
+        expected_pressure_drop = 1e308
+
+        self.assertAlmostEqual(
+            result.quantities["friction_head_loss_m"]
+            / expected_head_loss,
+            1.0,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            result.quantities["pressure_drop_pa"]
+            / expected_pressure_drop,
+            1.0,
+            places=12,
+        )
+
     def test_overflowing_result_is_rejected(self):
         with self.assertRaises(ArithmeticError):
             calculate_darcy_weisbach_head_loss(

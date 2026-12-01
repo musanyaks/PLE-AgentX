@@ -603,15 +603,42 @@ def calculate_darcy_weisbach_head_loss(
         velocity_m_s=velocity_m_s,
     )
 
-    friction_head_loss = (
-        darcy_friction_factor
-        * (pipe_length_m / pipe_diameter_m)
-        * (velocity_m_s * velocity_m_s)
-        / (2.0 * gravity_m_s2)
-    )
+    if velocity_m_s == 0:
+        friction_head_loss = 0.0
+        pressure_drop = 0.0
+    else:
+        log_velocity_squared = 2.0 * math.log(velocity_m_s)
 
-    pressure_drop = density_kg_m3 * gravity_m_s2 * friction_head_loss
+        log_head_loss = (
+            math.log(darcy_friction_factor)
+            + math.log(pipe_length_m)
+            - math.log(pipe_diameter_m)
+            + log_velocity_squared
+            - math.log(2.0)
+            - math.log(gravity_m_s2)
+        )
 
+        friction_head_loss = _positive_float_from_log(
+            log_head_loss,
+            "Darcy-Weisbach friction head loss",
+        )
+
+        # Gravity cancels algebraically in delta_p = rho * g * h_f.
+        # Calculate pressure drop directly to avoid an overflowing
+        # intermediate density * gravity multiplication.
+        log_pressure_drop = (
+            math.log(density_kg_m3)
+            + math.log(darcy_friction_factor)
+            + math.log(pipe_length_m)
+            + log_velocity_squared
+            - math.log(2.0)
+            - math.log(pipe_diameter_m)
+        )
+
+        pressure_drop = _positive_float_from_log(
+            log_pressure_drop,
+            "Darcy-Weisbach pressure drop",
+        )
     return _build_result(
         method="darcy_weisbach_head_loss",
         quantities={
