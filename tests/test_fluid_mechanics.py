@@ -1199,6 +1199,76 @@ class EquivalentPipeResistanceTests(unittest.TestCase):
 
         return parameters
 
+    def test_series_resistance_with_unequal_pipes(self):
+        parameters = self.pipe_parameters()
+
+        parameters.update({
+            "pipe_1_friction_factor": 0.02,
+            "pipe_1_length_m": 100.0,
+            "pipe_1_diameter_m": 0.2,
+            "pipe_2_friction_factor": 0.025,
+            "pipe_2_length_m": 50.0,
+            "pipe_2_diameter_m": 0.08,
+        })
+
+        result = calculate_equivalent_pipe_resistance_series(
+            pipe_count=2,
+            **parameters,
+        )
+
+        r1 = (
+            8.0 * 0.02 * 100.0
+            / (9.80665 * 3.141592653589793**2 * 0.2**5)
+        )
+        r2 = (
+            8.0 * 0.025 * 50.0
+            / (9.80665 * 3.141592653589793**2 * 0.08**5)
+        )
+
+        expected = r1 + r2
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            expected,
+            places=8,
+        )
+
+    def test_parallel_resistance_with_unequal_pipes(self):
+        parameters = self.pipe_parameters()
+
+        parameters.update({
+            "pipe_1_friction_factor": 0.02,
+            "pipe_1_length_m": 100.0,
+            "pipe_1_diameter_m": 0.2,
+            "pipe_2_friction_factor": 0.025,
+            "pipe_2_length_m": 50.0,
+            "pipe_2_diameter_m": 0.08,
+        })
+
+        result = calculate_equivalent_pipe_resistance_parallel(
+            pipe_count=2,
+            **parameters,
+        )
+
+        r1 = (
+            8.0 * 0.02 * 100.0
+            / (9.80665 * 3.141592653589793**2 * 0.2**5)
+        )
+        r2 = (
+            8.0 * 0.025 * 50.0
+            / (9.80665 * 3.141592653589793**2 * 0.08**5)
+        )
+
+        expected = (
+            1.0 / (r1**-0.5 + r2**-0.5)**2
+        )
+
+        self.assertAlmostEqual(
+            result.quantities["equivalent_resistance_s2_per_m5"],
+            expected,
+            places=8,
+        )
+
     def test_series_resistance_matches_darcy_relationship(self):
         parameters = self.pipe_parameters()
 
