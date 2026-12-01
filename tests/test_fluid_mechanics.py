@@ -1440,6 +1440,67 @@ class EquivalentPipeResistanceTests(unittest.TestCase):
             with self.subTest(pipe=index):
                 self.assertLess(equivalent, resistance)
 
+    def test_parallel_equivalent_resistance_matches_branch_flow_distribution(self):
+        parameters = {
+            "pipe_1_friction_factor": 0.02,
+            "pipe_1_length_m": 100.0,
+            "pipe_1_diameter_m": 0.2,
+            "pipe_2_friction_factor": 0.025,
+            "pipe_2_length_m": 50.0,
+            "pipe_2_diameter_m": 0.08,
+            "pipe_3_friction_factor": 0.03,
+            "pipe_3_length_m": 150.0,
+            "pipe_3_diameter_m": 0.15,
+            "pipe_4_friction_factor": 0.018,
+            "pipe_4_length_m": 75.0,
+            "pipe_4_diameter_m": 0.12,
+            "pipe_5_friction_factor": 0.022,
+            "pipe_5_length_m": 200.0,
+            "pipe_5_diameter_m": 0.1,
+        }
+
+        result = calculate_equivalent_pipe_resistance_parallel(
+            pipe_count=5,
+            **parameters,
+        )
+
+        head_loss_m = 12.0
+
+        branch_flows = []
+
+        for index in range(1, 6):
+            resistance = result.quantities[
+                f"pipe_{index}_resistance_s2_per_m5"
+            ]
+
+            branch_flow = math.sqrt(head_loss_m / resistance)
+            branch_flows.append(branch_flow)
+
+            with self.subTest(pipe=index):
+                calculated_head_loss = resistance * branch_flow**2
+
+                self.assertAlmostEqual(
+                    calculated_head_loss,
+                    head_loss_m,
+                    places=10,
+                )
+
+        total_branch_flow = math.fsum(branch_flows)
+
+        equivalent_resistance = result.quantities[
+            "equivalent_resistance_s2_per_m5"
+        ]
+
+        equivalent_flow = math.sqrt(
+            head_loss_m / equivalent_resistance
+        )
+
+        self.assertAlmostEqual(
+            equivalent_flow,
+            total_branch_flow,
+            places=12,
+        )
+
     def test_resistance_calculation_handles_intermediate_overflow(self):
         parameters = self.pipe_parameters(
             friction_factor=1e250,
