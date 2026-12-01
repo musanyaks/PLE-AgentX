@@ -933,6 +933,51 @@ class DarcyWeisbachHeadLossTests(unittest.TestCase):
             expected,
         )
 
+    def test_pressure_drop_is_independent_of_gravity(self):
+        parameters = {
+            "darcy_friction_factor": 0.02,
+            "pipe_length_m": 100.0,
+            "pipe_diameter_m": 0.1,
+            "velocity_m_s": 2.0,
+            "density_kg_m3": 1000.0,
+        }
+        standard_gravity = 9.80665
+        custom_gravity = 3.71
+
+        standard = calculate_darcy_weisbach_head_loss(
+            **parameters,
+            gravity_m_s2=standard_gravity,
+        )
+        custom = calculate_darcy_weisbach_head_loss(
+            **parameters,
+            gravity_m_s2=custom_gravity,
+        )
+
+        expected_pressure_drop = (
+            parameters["density_kg_m3"]
+            * parameters["darcy_friction_factor"]
+            * parameters["pipe_length_m"]
+            * parameters["velocity_m_s"] ** 2
+            / (2.0 * parameters["pipe_diameter_m"])
+        )
+
+        self.assertAlmostEqual(
+            standard.quantities["pressure_drop_pa"],
+            expected_pressure_drop,
+            places=8,
+        )
+        self.assertAlmostEqual(
+            custom.quantities["pressure_drop_pa"],
+            expected_pressure_drop,
+            places=8,
+        )
+        self.assertAlmostEqual(
+            custom.quantities["friction_head_loss_m"],
+            standard.quantities["friction_head_loss_m"]
+            * standard_gravity / custom_gravity,
+            places=12,
+        )
+
     def test_negative_velocity_is_rejected(self):
         with self.assertRaises(ValueError):
             calculate_darcy_weisbach_head_loss(
