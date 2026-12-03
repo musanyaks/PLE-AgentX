@@ -143,6 +143,636 @@ def _failed_report(method: str, error: str) -> FluidVerificationReport:
     )
 
 
+
+def _verify_pipe_network_independently(
+    parameters: dict[str, Any],
+    result: FluidResult,
+    tolerance: float,
+) -> FluidVerificationReport:
+    """Independently verify pipe-network energy and continuity equations."""
+
+    method = "pipe_network"
+
+    try:
+        allowed_parameters = {
+            "nodes",
+            "pipes",
+            "gravity_m_s2",
+            "head_tolerance_m",
+            "flow_tolerance_m3_s",
+            "max_iterations",
+        }
+
+        if set(parameters) - allowed_parameters:
+            return _failed_report(method, "Unsupported pipe-network parameters.")
+
+        nodes = parameters.get("nodes")
+        pipes = parameters.get("pipes")
+        gravity = parameters.get("gravity_m_s2", 9.80665)
+        head_tolerance = parameters.get("head_tolerance_m", 1e-8)
+        flow_tolerance = parameters.get("flow_tolerance_m3_s", 1e-9)
+        max_iterations = parameters.get("max_iterations", 10000)
+
+        if not isinstance(nodes, list) or not 2 <= len(nodes) <= 50:
+            return _failed_report(method, "Invalid network node list.")
+
+        if not isinstance(pipes, list) or not 1 <= len(pipes) <= 100:
+            return _failed_report(method, "Invalid network pipe list.")
+
+        if not is_finite_number(gravity) or gravity <= 0:
+            return _failed_report(method, "Gravity must be finite and positive.")
+
+        if not is_finite_number(head_tolerance) or head_tolerance <= 0:
+            return _failed_report(
+                method, "Head tolerance must be finite and positive."
+            )
+
+        if not is_finite_number(flow_tolerance) or flow_tolerance <= 0:
+            return _failed_report(
+                method, "Flow tolerance must be finite and positive."
+            )
+
+        if (
+            isinstance(max_iterations, bool)
+            or not isinstance(max_iterations, int)
+            or max_iterations <= 0
+        ):
+            return _failed_report(method, "Invalid maximum iteration count.")
+
+        node_data = {}
+        fixed_heads = {}
+        demands = {}
+
+        for node in nodes:
+            if not isinstance(node, dict):
+                return _failed_report(method, "Invalid node record.")
+
+            if set(node) - {"id", "fixed_head_m", "demand_m3_s"}:
+                return _failed_report(method, "Unsupported node fields.")
+
+            node_id = node.get("id")
+
+            if not isinstance(node_id, str) or not node_id.strip():
+                return _failed_report(method, "Invalid node identifier.")
+
+            if node_id in node_data:
+                return _failed_report(method, "Duplicate node identifier.")
+
+            has_head = "fixed_head_m" in node
+            has_demand = "demand_m3_s" in node
+
+            if has_head == has_demand:
+                return _failed_report(
+                    method, f"Node {node_id} must specify exactly one node type."
+                )
+
+            if has_head:
+                value = node["fixed_head_m"]
+
+                if not is_finite_number(value):
+                    return _failed_report(method, "Invalid fixed hydraulic head.")
+
+                fixed_heads[node_id] = float(value)
+            else:
+                value = node["demand_m3_s"]
+
+                if not is_finite_number(value):
+                    return _failed_report(method, "Invalid junction demand.")
+
+                demands[node_id] = float(value)
+
+            node_data[node_id] = node
+
+        if not fixed_heads:
+            return _failed_report(method, "At least one fixed-head boundary is required.")
+
+        pipe_data = {}
+        adjacency = {node_id: [] for node_id in node_data}
+
+        for pipe in pipes:
+            if not isinstance(pipe, dict):
+                return _failed_report(method, "Invalid pipe record.")
+
+            allowed_pipe_fields = {
+                "id",
+                "start_node",
+                "end_node",
+                "friction_factor",
+                "length_m",
+                "diameter_m",
+                "loss_coefficient",
+            }
+
+            if set(pipe) - allowed_pipe_fields:
+                return _failed_report(method, "Unsupported pipe fields.")
+
+            pipe_id = pipe.get("id")
+            start = pipe.get("start_node")
+            end = pipe.get("end_node")
+
+            if not isinstance(pipe_id, str) or not pipe_id.strip():
+                return _failed_report(method, "Invalid pipe identifier.")
+
+            if pipe_id in pipe_data:
+                return _failed_report(method, "Duplicate pipe identifier.")
+
+            if (
+                not isinstance(start, str)
+                or not isinstance(end, str)
+                or start not in node_data
+                or end not in node_data
+                or start == end
+            ):
+                return _failed_report(method, f"Invalid endpoints for pipe {pipe_id}.")
+
+            friction = pipe.get("friction_factor")
+            length = pipe.get("length_m")
+            diameter = pipe.get("diameter_m")
+            coefficient = pipe.get("loss_coefficient", 0.0)
+
+            if not all(
+                is_finite_number(value) and value > 0
+                for value in (friction, length, diameter)
+            ):
+                return _failed_report(method, f"Invalid physical properties for {pipe_id}.")
+
+            if (
+                isinstance(coefficient, bool)
+                or not is_finite_number(coefficient)
+                or coefficient < 0
+            ):
+                return _failed_report(method, f"Invalid loss coefficient for {pipe_id}.")
+
+            # Independently reconstruct resistance in the log domain.
+            # This avoids overflow in intermediate products and powers.
+            log_major_term = (
+                math.log(friction)
+                + math.log(length)
+                - math.log(diameter)
+            )
+
+            if coefficient > 0:
+                log_minor_term = math.log(coefficient)
+                largest_term = max(log_major_term, log_minor_term)
+
+                log_loss_factor = (
+                    largest_term
+                    + math.log(
+                        math.exp(log_major_term - largest_term)
+                        + math.exp(log_minor_term - largest_term)
+                    )
+                )
+            else:
+                log_loss_factor = log_major_term
+
+            log_resistance = (
+                math.log(8.0)
+                - math.log(gravity)
+                - 2.0 * math.log(math.pi)
+                - 4.0 * math.log(diameter)
+                + log_loss_factor
+            )
+
+            resistance = _independent_positive_float_from_log(
+                log_resistance,
+                f"Pipe {pipe_id} resistance",
+            )
+
+            pipe_data[pipe_id] = {
+                "start": start,
+                "end": end,
+                "resistance": resistance,
+                "diameter": float(diameter),
+            }
+
+            adjacency[start].append(end)
+            adjacency[end].append(start)
+
+        # Independently confirm that each connected component has a boundary.
+        visited = set()
+
+        for initial in node_data:
+            if initial in visited:
+                continue
+
+            stack = [initial]
+            component = set()
+
+            while stack:
+                current = stack.pop()
+
+                if current in visited:
+                    continue
+
+                visited.add(current)
+                component.add(current)
+                stack.extend(
+                    neighbour
+                    for neighbour in adjacency[current]
+                    if neighbour not in visited
+                )
+
+            if not component.intersection(fixed_heads):
+                return _failed_report(
+                    method, "A connected component has no fixed-head boundary."
+                )
+
+        expected_units = {
+            "iterations": "sweeps",
+            "node_count": "nodes",
+            "pipe_count": "pipes",
+            "maximum_junction_residual_m3_s": "m^3/s",
+            "nodes": "structured",
+            "pipes": "structured",
+        }
+
+        if result.units != expected_units:
+            return _failed_report(method, "Incorrect pipe-network result units.")
+
+        expected_top_level = set(expected_units)
+
+        if set(result.quantities) != expected_top_level:
+            return _failed_report(method, "Incorrect pipe-network result schema.")
+
+        quantities = result.quantities
+
+        iterations = quantities["iterations"]
+
+        if (
+            isinstance(iterations, bool)
+            or not isinstance(iterations, int)
+            or not 0 <= iterations <= max_iterations
+        ):
+            return _failed_report(method, "Invalid solver iteration count.")
+
+        node_count = quantities["node_count"]
+        pipe_count = quantities["pipe_count"]
+
+        if (
+            isinstance(node_count, bool)
+            or not isinstance(node_count, int)
+            or node_count != len(nodes)
+        ):
+            return _failed_report(method, "Incorrect reported node count.")
+
+        if (
+            isinstance(pipe_count, bool)
+            or not isinstance(pipe_count, int)
+            or pipe_count != len(pipes)
+        ):
+            return _failed_report(method, "Incorrect reported pipe count.")
+
+        reported_nodes = quantities["nodes"]
+        reported_pipes = quantities["pipes"]
+
+        if not isinstance(reported_nodes, list) or len(reported_nodes) != len(nodes):
+            return _failed_report(method, "Invalid reported node results.")
+
+        if not isinstance(reported_pipes, list) or len(reported_pipes) != len(pipes):
+            return _failed_report(method, "Invalid reported pipe results.")
+
+        node_fields = {
+            "node_id",
+            "node_type",
+            "hydraulic_head_m",
+            "demand_m3_s",
+            "boundary_supply_m3_s",
+            "continuity_residual_m3_s",
+        }
+
+        pipe_fields = {
+            "pipe_id",
+            "start_node",
+            "end_node",
+            "resistance_s2_per_m5",
+            "flow_rate_m3_s",
+            "velocity_m_s",
+            "head_loss_m",
+            "flow_direction",
+        }
+
+        actual_nodes = {}
+
+        for node in reported_nodes:
+            if not isinstance(node, dict) or set(node) != node_fields:
+                return _failed_report(method, "Malformed reported node structure.")
+
+            node_id = node["node_id"]
+
+            if node_id not in node_data or node_id in actual_nodes:
+                return _failed_report(method, "Unknown or duplicate reported node.")
+
+            if not is_finite_number(node["hydraulic_head_m"]):
+                return _failed_report(method, "Invalid reported hydraulic head.")
+
+            actual_nodes[node_id] = node
+
+        actual_pipes = {}
+
+        for pipe in reported_pipes:
+            if not isinstance(pipe, dict) or set(pipe) != pipe_fields:
+                return _failed_report(method, "Malformed reported pipe structure.")
+
+            pipe_id = pipe["pipe_id"]
+
+            if pipe_id not in pipe_data or pipe_id in actual_pipes:
+                return _failed_report(method, "Unknown or duplicate reported pipe.")
+
+            actual_pipes[pipe_id] = pipe
+
+        if set(actual_nodes) != set(node_data):
+            return _failed_report(method, "Reported nodes do not match input nodes.")
+
+        if set(actual_pipes) != set(pipe_data):
+            return _failed_report(method, "Reported pipes do not match input pipes.")
+
+        checks = []
+        heads = {
+            node_id: float(node["hydraulic_head_m"])
+            for node_id, node in actual_nodes.items()
+        }
+
+        # Fixed-head boundary values must match the supplied conditions.
+        for node_id, fixed_head in fixed_heads.items():
+            checks.append(
+                _compare(
+                    f"node:{node_id}:fixed_head_m",
+                    fixed_head,
+                    heads[node_id],
+                    tolerance,
+                )
+            )
+
+        outward_flows = {node_id: [] for node_id in node_data}
+        expected_pipe_flows = {}
+
+        for pipe_id, pipe in pipe_data.items():
+            reported = actual_pipes[pipe_id]
+            start = pipe["start"]
+            end = pipe["end"]
+            resistance = pipe["resistance"]
+            delta_head = heads[start] - heads[end]
+
+            for field, expected_value in (
+                ("start_node", start),
+                ("end_node", end),
+            ):
+                checks.append(
+                    _compare_categorical(
+                        f"pipe:{pipe_id}:{field}",
+                        expected_value,
+                        reported[field],
+                    )
+                )
+
+            # Independent signed flow from the hydraulic-head difference.
+            expected_flow = (
+                math.copysign(
+                    math.sqrt(abs(delta_head) / resistance),
+                    delta_head,
+                )
+                if delta_head != 0.0
+                else 0.0
+            )
+
+            expected_pipe_flows[pipe_id] = expected_flow
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:resistance",
+                    resistance,
+                    reported["resistance_s2_per_m5"],
+                    tolerance,
+                )
+            )
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:flow_rate",
+                    expected_flow,
+                    reported["flow_rate_m3_s"],
+                    tolerance,
+                )
+            )
+
+            actual_flow = reported["flow_rate_m3_s"]
+
+            if not is_finite_number(actual_flow):
+                return _failed_report(method, f"Invalid flow for pipe {pipe_id}.")
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:energy_balance",
+                    delta_head,
+                    resistance * actual_flow * abs(actual_flow),
+                    tolerance,
+                )
+            )
+
+            expected_velocity = (
+                4.0 * abs(expected_flow)
+                / (math.pi * pipe["diameter"] ** 2)
+            )
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:velocity",
+                    expected_velocity,
+                    reported["velocity_m_s"],
+                    tolerance,
+                )
+            )
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:head_loss",
+                    delta_head,
+                    reported["head_loss_m"],
+                    tolerance,
+                )
+            )
+
+            expected_direction = (
+                "start_to_end"
+                if expected_flow > 0
+                else "end_to_start"
+                if expected_flow < 0
+                else "zero"
+            )
+
+            checks.append(
+                _compare_categorical(
+                    f"pipe:{pipe_id}:flow_direction",
+                    expected_direction,
+                    reported["flow_direction"],
+                )
+            )
+
+            outward_flows[start].append(expected_flow)
+            outward_flows[end].append(-expected_flow)
+
+        calculated_residuals = {}
+        boundary_supplies = {}
+
+        for node_id, node in actual_nodes.items():
+            is_boundary = node_id in fixed_heads
+            expected_type = "boundary" if is_boundary else "junction"
+            expected_demand = demands.get(node_id, 0.0)
+            outward = math.fsum(outward_flows[node_id])
+
+            checks.append(
+                _compare_categorical(
+                    f"node:{node_id}:type",
+                    expected_type,
+                    node["node_type"],
+                )
+            )
+
+            checks.append(
+                _compare(
+                    f"node:{node_id}:demand",
+                    expected_demand,
+                    node["demand_m3_s"],
+                    tolerance,
+                )
+            )
+
+            if is_boundary:
+                boundary_supplies[node_id] = outward
+
+                checks.append(
+                    _compare(
+                        f"node:{node_id}:boundary_supply",
+                        outward,
+                        node["boundary_supply_m3_s"],
+                        tolerance,
+                    )
+                )
+
+                checks.append(
+                    _compare(
+                        f"node:{node_id}:continuity_residual",
+                        0.0,
+                        node["continuity_residual_m3_s"],
+                        tolerance,
+                    )
+                )
+            else:
+                residual = outward + expected_demand
+                calculated_residuals[node_id] = residual
+
+                if abs(residual) > flow_tolerance:
+                    checks.append(
+                        FluidVerificationCheck(
+                            f"node:{node_id}:continuity",
+                            False,
+                            0.0,
+                            residual,
+                            abs(residual),
+                            "Junction continuity residual exceeds flow tolerance.",
+                        )
+                    )
+                else:
+                    checks.append(
+                        FluidVerificationCheck(
+                            f"node:{node_id}:continuity",
+                            True,
+                            0.0,
+                            residual,
+                            abs(residual),
+                            "Junction continuity satisfies the flow tolerance.",
+                        )
+                    )
+
+                checks.append(
+                    _compare(
+                        f"node:{node_id}:boundary_supply",
+                        0.0,
+                        node["boundary_supply_m3_s"],
+                        tolerance,
+                    )
+                )
+
+                reported_residual = node["continuity_residual_m3_s"]
+
+                residual_passed = (
+                    is_finite_number(reported_residual)
+                    and abs(reported_residual - residual)
+                    <= max(flow_tolerance * 1e-6, tolerance * 1e-12)
+                )
+
+                checks.append(
+                    FluidVerificationCheck(
+                        f"node:{node_id}:reported_residual",
+                        residual_passed,
+                        residual,
+                        reported_residual,
+                        (
+                            abs(reported_residual - residual)
+                            if is_finite_number(reported_residual)
+                            else None
+                        ),
+                        (
+                            "Reported continuity residual agrees."
+                            if residual_passed
+                            else "Reported continuity residual differs."
+                        ),
+                    )
+                )
+
+        maximum_residual = max(
+            (abs(value) for value in calculated_residuals.values()),
+            default=0.0,
+        )
+
+        checks.append(
+            _compare(
+                "maximum_junction_residual_m3_s",
+                maximum_residual,
+                quantities["maximum_junction_residual_m3_s"],
+                tolerance,
+            )
+        )
+
+        # Global mass balance: boundary supply minus external withdrawal.
+        # Positive demand represents withdrawal; negative demand represents injection.
+        global_balance = math.fsum(boundary_supplies.values()) - math.fsum(
+            demands.values()
+        )
+
+        global_passed = abs(global_balance) <= max(
+            flow_tolerance * len(nodes),
+            tolerance * 1e-12,
+        )
+
+        checks.append(
+            FluidVerificationCheck(
+                "global_mass_balance",
+                global_passed,
+                0.0,
+                global_balance,
+                abs(global_balance),
+                (
+                    "Global mass balance is satisfied."
+                    if global_passed
+                    else "Global mass balance is not satisfied."
+                ),
+            )
+        )
+
+        return FluidVerificationReport(
+            method=method,
+            passed=bool(checks) and all(check.passed for check in checks),
+            checks=tuple(checks),
+        )
+
+    except (ArithmeticError, OverflowError, TypeError, ValueError, KeyError) as exc:
+        return _failed_report(
+            method,
+            f"Independent verification failed safely: {exc}",
+        )
+
+
 def verify_fluid_result(
     method: str,
     parameters: dict[str, Any],
@@ -196,6 +826,13 @@ def verify_fluid_result(
             )
 
     checks: list[FluidVerificationCheck] = []
+
+    if method == "pipe_network":
+        return _verify_pipe_network_independently(
+            parameters,
+            result,
+            float(tolerance),
+        )
 
     try:
         if method == "fluid_properties":

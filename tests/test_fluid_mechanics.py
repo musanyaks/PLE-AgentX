@@ -18,6 +18,8 @@ from agent.engineering.fluid_mechanics import (
     calculate_equivalent_pipe_resistance_series,
     calculate_equivalent_pipe_resistance_parallel,
     _positive_float_from_log,
+    _build_result,
+    calculate_pipe_network,
 )
 
 
@@ -768,6 +770,82 @@ class FluidResultIntegrityTests(unittest.TestCase):
                 self.assertTrue(
                     all(isinstance(item, str) for item in result.assumptions)
                 )
+
+    def test_nested_quantities_are_json_serializable(self):
+        result = _build_result(
+            method="pipe_network",
+            quantities={
+                "node_results": [
+                    {
+                        "node_id": "J1",
+                        "head_m": 98.5,
+                        "residual_m3_s": 1e-10,
+                    }
+                ],
+                "pipe_results": {
+                    "P1": {
+                        "flow_rate_m3_s": 0.05,
+                        "flow_direction": "start_to_end",
+                    }
+                },
+            },
+            units={
+                "node_results": "structured",
+                "pipe_results": "structured",
+            },
+            assumptions=("Test network result.",),
+        )
+
+        encoded = json.dumps(asdict(result), allow_nan=False)
+        self.assertIsInstance(encoded, str)
+
+    def test_nested_quantities_reject_non_finite_numbers(self):
+        invalid_values = [
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        ]
+
+        for invalid_value in invalid_values:
+            with self.subTest(value=invalid_value):
+                with self.assertRaises(ArithmeticError):
+                    _build_result(
+                        method="pipe_network",
+                        quantities={"nodes": [{"head_m": invalid_value}]},
+                        units={"nodes": "structured"},
+                        assumptions=("Test.",),
+                    )
+
+    def test_nested_quantities_reject_unsupported_values(self):
+        invalid_values = [True, None, object()]
+
+        for invalid_value in invalid_values:
+            with self.subTest(value=type(invalid_value).__name__):
+                with self.assertRaises(ArithmeticError):
+                    _build_result(
+                        method="pipe_network",
+                        quantities={"nodes": [{"value": invalid_value}]},
+                        units={"nodes": "structured"},
+                        assumptions=("Test.",),
+                    )
+
+    def test_nested_quantities_reject_empty_strings(self):
+        with self.assertRaises(ValueError):
+            _build_result(
+                method="pipe_network",
+                quantities={"nodes": [{"node_id": "  "}]},
+                units={"nodes": "structured"},
+                assumptions=("Test.",),
+            )
+
+    def test_nested_quantities_reject_invalid_dictionary_keys(self):
+        with self.assertRaises(ValueError):
+            _build_result(
+                method="pipe_network",
+                quantities={"nodes": [{1: "invalid key"}]},
+                units={"nodes": "structured"},
+                assumptions=("Test.",),
+            )
 
     def test_overflowing_bernoulli_velocity_is_not_silent(self):
         with self.assertRaises((ArithmeticError, OverflowError)):
@@ -1763,6 +1841,592 @@ class EquivalentPipeResistanceTests(unittest.TestCase):
             with self.subTest(boundary=name):
                 with self.assertRaises(ArithmeticError):
                     _positive_float_from_log(log_value, name)
+
+
+class PipeNetworkCalculationTests(unittest.TestCase):
+
+    def test_solver_raises_when_max_iterations_is_exhausted(self):
+        nodes = [
+            {"id": "A", "fixed_head_m": 100.0},
+            {"id": "J1", "demand_m3_s": 0.01},
+            {"id": "J2", "demand_m3_s": 0.02},
+            {"id": "B", "fixed_head_m": 90.0},
+        ]
+
+        pipes = [
+            self.pipe("P1", "A", "J1"),
+            self.pipe("P2", "J1", "J2"),
+            self.pipe("P3", "J2", "B"),
+        ]
+
+        with self.assertRaisesRegex(
+            ArithmeticError,
+            "did not converge within 1 sweeps",
+        ):
+            calculate_pipe_network(
+                nodes=nodes,
+                pipes=pipes,
+                max_iterations=1,
+            )
+
+    def setUp(self):
+        self.common_pipe = {
+            "friction_factor": 0.02,
+            "length_m": 100.0,
+            "diameter_m": 0.15,
+            "loss_coefficient": 0.0,
+        }
+
+    def pipe(self, pipe_id, start, end, **overrides):
+        return {
+            "id": pipe_id,
+            "start_node": start,
+            "end_node": end,
+            **self.common_pipe,
+            **overrides,
+        }
+
+    def test_single_pipe_matches_independent_benchmark(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[self.pipe("P1", "A", "B")],
+        )
+
+        pipe = result.quantities["pipes"][0]
+
+        self.assertEqual(result.method, "pipe_network")
+        self.assertAlmostEqual(
+            pipe["resistance_s2_per_m5"],
+            2176.923995195120,
+            places=8,
+        )
+        self.assertAlmostEqual(
+            pipe["flow_rate_m3_s"],
+            0.047925137654,
+            places=10,
+        )
+        self.assertAlmostEqual(pipe["velocity_m_s"], 2.7120080199)
+        self.assertAlmostEqual(pipe["head_loss_m"], 5.0)
+        self.assertEqual(pipe["flow_direction"], "start_to_end")
+
+    def test_reverse_flow_is_signed_correctly(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 95.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[self.pipe("P1", "A", "B")],
+        )
+
+        pipe = result.quantities["pipes"][0]
+
+        self.assertLess(pipe["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipe["flow_direction"], "end_to_start")
+        self.assertAlmostEqual(pipe["head_loss_m"], -5.0)
+
+    def test_equal_boundary_heads_produce_zero_flow(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[self.pipe("P1", "A", "B")],
+        )
+
+        pipe = result.quantities["pipes"][0]
+
+        self.assertEqual(pipe["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipe["velocity_m_s"], 0.0)
+        self.assertEqual(pipe["head_loss_m"], 0.0)
+        self.assertEqual(pipe["flow_direction"], "zero")
+
+    def test_junction_continuity_with_external_demand(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "J"),
+                self.pipe("P2", "J", "B"),
+            ],
+        )
+
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+
+        junction = nodes["J"]
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"]
+            - pipes["P2"]["flow_rate_m3_s"],
+            0.01,
+            places=8,
+        )
+        self.assertLessEqual(
+            abs(junction["continuity_residual_m3_s"]),
+            1e-9,
+        )
+        self.assertAlmostEqual(
+            junction["hydraulic_head_m"],
+            93.9623996383,
+            places=7,
+        )
+
+    def test_branching_network_flow_distribution(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.02},
+                {"id": "B", "fixed_head_m": 90.0},
+                {"id": "C", "fixed_head_m": 92.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "J"),
+                self.pipe("P2", "J", "B"),
+                self.pipe("P3", "J", "C"),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+
+        junction = next(
+            node
+            for node in result.quantities["nodes"]
+            if node["node_id"] == "J"
+        )
+
+        inflow = pipes["P1"]["flow_rate_m3_s"]
+        outflow = (
+            pipes["P2"]["flow_rate_m3_s"]
+            + pipes["P3"]["flow_rate_m3_s"]
+        )
+
+        self.assertGreater(inflow, 0.0)
+        self.assertGreater(pipes["P2"]["flow_rate_m3_s"], 0.0)
+        self.assertGreater(pipes["P3"]["flow_rate_m3_s"], 0.0)
+
+        self.assertAlmostEqual(
+            inflow,
+            outflow + 0.02,
+            places=8,
+        )
+
+        self.assertLessEqual(
+            abs(junction["continuity_residual_m3_s"]),
+            1e-9,
+        )
+
+        self.assertLessEqual(
+            result.quantities["maximum_junction_residual_m3_s"],
+            1e-9,
+        )
+
+    def test_negative_junction_demand_represents_injection(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": -0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "J"),
+                self.pipe("P2", "J", "B"),
+            ],
+        )
+
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+
+        self.assertGreater(
+            nodes["J"]["hydraulic_head_m"],
+            95.0,
+        )
+        self.assertLessEqual(
+            abs(nodes["J"]["continuity_residual_m3_s"]),
+            1e-9,
+        )
+
+    def test_minor_loss_reduces_flow(self):
+        baseline = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[self.pipe("P1", "A", "B")],
+        )
+
+        with_minor_loss = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "B", loss_coefficient=5.0)
+            ],
+        )
+
+        baseline_flow = baseline.quantities["pipes"][0]["flow_rate_m3_s"]
+        minor_flow = with_minor_loss.quantities["pipes"][0]["flow_rate_m3_s"]
+
+        self.assertGreater(baseline_flow, minor_flow)
+        self.assertGreater(
+            with_minor_loss.quantities["pipes"][0][
+                "resistance_s2_per_m5"
+            ],
+            baseline.quantities["pipes"][0][
+                "resistance_s2_per_m5"
+            ],
+        )
+
+    def test_multiple_fixed_head_boundaries(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+                {"id": "C", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "B"),
+                self.pipe("P2", "B", "C"),
+            ],
+        )
+
+        self.assertEqual(result.quantities["node_count"], 3)
+        self.assertEqual(result.quantities["pipe_count"], 2)
+
+        supplies = [
+            node["boundary_supply_m3_s"]
+            for node in result.quantities["nodes"]
+        ]
+
+        self.assertGreater(supplies[0], 0.0)
+        self.assertAlmostEqual(supplies[1], 0.0, places=12)
+        self.assertLess(supplies[2], 0.0)
+
+    def test_boundary_supply_balances_junction_demand(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "J"),
+                self.pipe("P2", "J", "B"),
+            ],
+        )
+
+        boundary_supply = math.fsum(
+            node["boundary_supply_m3_s"]
+            for node in result.quantities["nodes"]
+        )
+
+        self.assertAlmostEqual(boundary_supply, 0.01, places=8)
+
+    def test_result_is_json_serializable(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "J"),
+                self.pipe("P2", "J", "B"),
+            ],
+        )
+
+        serialized = json.dumps(asdict(result), allow_nan=False)
+
+        self.assertTrue(serialized)
+        self.assertIn('"pipe_network"', serialized)
+
+    def test_duplicate_node_ids_are_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "A", "fixed_head_m": 95.0},
+                ],
+                pipes=[self.pipe("P1", "A", "A")],
+            )
+
+    def test_duplicate_pipe_ids_are_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "B", "fixed_head_m": 95.0},
+                ],
+                pipes=[
+                    self.pipe("P1", "A", "B"),
+                    self.pipe("P1", "A", "B"),
+                ],
+            )
+
+    def test_unknown_node_and_pipe_fields_are_rejected(self):
+        nodes = [
+            {"id": "A", "fixed_head_m": 100.0},
+            {"id": "B", "fixed_head_m": 95.0},
+        ]
+
+        invalid_node = [
+            {"id": "A", "fixed_head_m": 100.0, "elevation": 10.0},
+            nodes[1],
+        ]
+
+        with self.assertRaisesRegex(ValueError, "unsupported fields"):
+            calculate_pipe_network(
+                nodes=invalid_node,
+                pipes=[self.pipe("P1", "A", "B")],
+            )
+
+        invalid_pipe = self.pipe("P1", "A", "B")
+        invalid_pipe["roughness_m"] = 0.0001
+
+        with self.assertRaisesRegex(ValueError, "unsupported fields"):
+            calculate_pipe_network(
+                nodes=nodes,
+                pipes=[invalid_pipe],
+            )
+
+    def test_unknown_pipe_endpoint_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "B", "fixed_head_m": 95.0},
+                ],
+                pipes=[self.pipe("P1", "A", "UNKNOWN")],
+            )
+
+    def test_self_loop_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "B", "fixed_head_m": 95.0},
+                ],
+                pipes=[self.pipe("P1", "A", "A")],
+            )
+
+    def test_node_must_specify_exactly_one_boundary_or_demand(self):
+        invalid_nodes = [
+            {"id": "J"},
+            {
+                "id": "J",
+                "fixed_head_m": 100.0,
+                "demand_m3_s": 0.01,
+            },
+        ]
+
+        for invalid_node in invalid_nodes:
+            with self.subTest(node=invalid_node):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": 100.0},
+                            invalid_node,
+                        ],
+                        pipes=[self.pipe("P1", "A", "J")],
+                    )
+
+    def test_invalid_pipe_properties_are_rejected(self):
+        invalid_properties = {
+            "friction_factor": 0.0,
+            "length_m": 0.0,
+            "diameter_m": 0.0,
+            "loss_coefficient": -1.0,
+        }
+
+        for property_name, invalid_value in invalid_properties.items():
+            with self.subTest(property=property_name):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": 100.0},
+                            {"id": "B", "fixed_head_m": 95.0},
+                        ],
+                        pipes=[
+                            self.pipe(
+                                "P1",
+                                "A",
+                                "B",
+                                **{property_name: invalid_value},
+                            )
+                        ],
+                    )
+
+    def test_boolean_pipe_parameters_are_rejected(self):
+        for property_name in (
+            "friction_factor",
+            "length_m",
+            "diameter_m",
+            "loss_coefficient",
+        ):
+            with self.subTest(property=property_name):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": 100.0},
+                            {"id": "B", "fixed_head_m": 95.0},
+                        ],
+                        pipes=[
+                            self.pipe(
+                                "P1",
+                                "A",
+                                "B",
+                                **{property_name: True},
+                            )
+                        ],
+                    )
+
+    def test_non_finite_node_values_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": value},
+                            {"id": "B", "fixed_head_m": 95.0},
+                        ],
+                        pipes=[self.pipe("P1", "A", "B")],
+                    )
+
+    def test_component_without_fixed_head_is_rejected(self):
+        with self.assertRaisesRegex(
+            ValueError,
+            "fixed.head|boundary",
+        ):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "J1", "demand_m3_s": 0.01},
+                    {"id": "J2", "demand_m3_s": 0.02},
+                ],
+                pipes=[
+                    self.pipe("P1", "J1", "J2"),
+                ],
+            )
+    def test_invalid_solver_controls_are_rejected(self):
+        nodes = [
+            {"id": "A", "fixed_head_m": 100.0},
+            {"id": "B", "fixed_head_m": 95.0},
+        ]
+        pipes = [self.pipe("P1", "A", "B")]
+
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes,
+                pipes,
+                head_tolerance_m=0.0,
+            )
+
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(
+                nodes,
+                pipes,
+                flow_tolerance_m3_s=-1.0,
+            )
+
+        for value in (0, -1, True, 1.5):
+            with self.subTest(max_iterations=value):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes,
+                        pipes,
+                        max_iterations=value,
+                    )
+
+    def test_node_and_pipe_limits_are_enforced(self):
+        nodes = [
+            {"id": f"N{i}", "fixed_head_m": 100.0}
+            for i in range(51)
+        ]
+        pipes = [
+            self.pipe(f"P{i}", "N0", f"N{i}")
+            for i in range(1, 51)
+        ]
+
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(nodes, pipes)
+
+        nodes = [
+            {"id": f"N{i}", "fixed_head_m": 100.0}
+            for i in range(102)
+        ]
+        pipes = [
+            self.pipe(f"P{i}", "N0", f"N{i}")
+            for i in range(1, 102)
+        ]
+
+        with self.assertRaises(ValueError):
+            calculate_pipe_network(nodes, pipes)
+
+    def test_disconnected_boundary_components_are_allowed(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+                {"id": "C", "fixed_head_m": 80.0},
+                {"id": "D", "fixed_head_m": 75.0},
+            ],
+            pipes=[
+                self.pipe("P1", "A", "B"),
+                self.pipe("P2", "C", "D"),
+            ],
+        )
+
+        self.assertEqual(result.quantities["node_count"], 4)
+        self.assertEqual(result.quantities["pipe_count"], 2)
+        self.assertEqual(result.quantities["iterations"], 0)
+
+
+    def test_unhashable_pipe_endpoints_are_rejected(self):
+        for endpoint in ([], {}, None, 123):
+            with self.subTest(endpoint=endpoint):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": 100.0},
+                            {"id": "B", "fixed_head_m": 95.0},
+                        ],
+                        pipes=[
+                            self.pipe("P1", "A", endpoint),
+                        ],
+                    )
+
+    def test_all_boundary_network_requires_zero_solver_iterations(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[self.pipe("P1", "A", "B")],
+        )
+
+        self.assertEqual(result.quantities["iterations"], 0)
+        self.assertEqual(
+            result.quantities["maximum_junction_residual_m3_s"],
+            0.0,
+        )
+
 
 if __name__ == "__main__":
 

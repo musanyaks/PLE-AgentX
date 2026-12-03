@@ -966,6 +966,55 @@ class FluidWorkflowTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertIsNotNone(report.error)
 
+    def test_pipe_network_passes_workflow_with_valid_verification(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+            ],
+        }
+
+        successful_verification = FluidVerificationReport(
+            method="pipe_network",
+            passed=True,
+            checks=(),
+        )
+
+        with patch(
+            "agent.engineering.fluid_workflow.verify_fluid_result",
+            return_value=successful_verification,
+        ) as mock_verifier:
+            report = calculate_fluid_quantity(
+                "pipe_network",
+                parameters,
+            )
+
+        self.assertEqual(report.status, "PASS")
+        self.assertTrue(report.validation.valid)
+        self.assertIsNotNone(report.result)
+        self.assertTrue(report.verification.passed)
+
+        pipe = report.result.quantities["pipes"][0]
+
+        self.assertAlmostEqual(
+            pipe["flow_rate_m3_s"],
+            0.047925137654,
+            places=10,
+        )
+
+        mock_verifier.assert_called_once()
+
     def test_verification_failure_prevents_pass(self):
         failed_verification = FluidVerificationReport(
             method="continuity",

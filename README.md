@@ -259,7 +259,7 @@ Implemented modules:
 - `agent/verification/fluid_checks.py`
 
 
-Twelve supported calculation methods:
+Thirteen supported calculation methods:
 
 | Method | Supported calculations |
 |---|---|
@@ -275,6 +275,7 @@ Twelve supported calculation methods:
 | Combined pipe head loss | Combined Darcy–Weisbach distributed loss and multiple localized losses, including total head loss and pressure drop |
 | Series equivalent pipe resistance | Equivalent resistance for 2–5 circular pipes connected in series |
 | Parallel equivalent pipe resistance | Equivalent resistance for 2–5 circular pipes connected in parallel |
+| Pipe-network analysis | Steady-state flow distribution, junction continuity, boundary supply, and pipe hydraulic heads |
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
 
@@ -286,7 +287,9 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - Equivalent-resistance calculations support 2–5 circular pipes with caller-supplied, fixed Darcy friction factors and positive pipe lengths and diameters.
 - The equivalent-resistance model assumes steady incompressible flow and constant gravity. It excludes minor losses, elevation differences, pumps, turbines, and flow-dependent friction-factor recalculation.
 - Combined pipe head loss uses Darcy–Weisbach for distributed loss and the sum of caller-supplied dimensionless loss coefficients for localized losses: \(h_f=f(L/D)V^2/(2g)\), \(h_m=(\sum K_i)V^2/(2g)\), and \(h_{total}=h_f+h_m\). Pressure drop is calculated as \(\Delta p=\rho g h_{total}\).
-- Combined head-loss calculations assume steady incompressible flow, a common reference mean velocity for all supplied loss coefficients, and caller-supplied friction factor and loss coefficients. The method does not derive fitting coefficients from geometry or solve flow distribution in a pipe network.
+- Combined head-loss calculations assume steady incompressible flow, a common reference mean velocity for all supplied loss coefficients, and caller-supplied friction factor and loss coefficients. The method does not derive fitting coefficients from geometry.
+- Pipe-network analysis assumes steady-state incompressible flow through connected circular pipes. Each pipe uses a caller-supplied fixed Darcy friction factor and optional minor-loss coefficient. Each connected component must contain at least one fixed-head boundary node. Junction demands are positive for withdrawals and negative for injections; boundary-node supply or withdrawal is calculated by the solver.
+- The pipe-network solver enforces junction continuity and pipe energy relationships, supports reverse flow, and reports node hydraulic heads, pipe flow rates, velocities, and continuity residuals. It supports up to 50 nodes and 100 pipes. It does not currently model pumps, turbines, transient flow, or automatic friction-factor iteration.
 - Hydrostatic pressure is expressed as gauge pressure.
 - Bernoulli pressures use a common gauge-pressure reference.
 - Bernoulli velocities are non-negative speeds; elevations may be signed.
@@ -297,7 +300,7 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - The supplied loss coefficient may represent one fitting or an aggregate of fittings. Aggregated coefficients must use the same reference velocity.
 - Minor head loss returns both the localized head loss and its corresponding pressure drop.
 
-The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement; it does not solve complete pipe networks or determine network flow distributions. Combined head-loss analysis calculates losses for a specified pipe and velocity; it does not determine the flow rate or flow distribution in a network. Transient-flow analysis, cavitation analysis, and hydraulic-code compliance are not yet implemented.
+The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement. Pipe-network analysis solves steady-state flow distribution under the stated fixed-friction-factor and boundary-head assumptions. Transient-flow analysis, cavitation analysis, pump and turbine integration, automatic friction-factor iteration, and hydraulic-code compliance are not yet implemented.
 
 ---
 
@@ -494,11 +497,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 735 tests
+Ran 780 tests
 OK
 ```
 
-Recorded on 1 December 2026, after integrating combined major and minor pipe head-loss calculation and independent verification.
+Recorded on 3 December 2026, after integrating pipe-network analysis, public tool support, and independent verification.
 
 Additional checks:
 
@@ -529,8 +532,9 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Mechanical independent verification | Implemented |
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
+| Pipe-network analysis and flow-distribution solving | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 735 passing |
+| Automated regression tests | 780 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -558,7 +562,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 
 - [x] Basic fluid mechanics calculations and verification.
 - [x] Extended fluid mechanics calculations, including combined major and minor pipe head loss and independent verification.
-- [ ] Complete pipe-network analysis and flow-distribution solving.
+- [x] Complete pipe-network analysis and flow-distribution solving with independent verification.
 - [x] Thermodynamics and heat transfer.
 - [ ] HVAC engineering.
 - [ ] Pump and piping calculations.

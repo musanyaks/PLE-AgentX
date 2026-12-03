@@ -15,6 +15,82 @@ class FakeSession:
 
 class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
+    async def test_pipe_network_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "pipe_network",
+                "parameters": {
+                    "nodes": [
+                        {
+                            "id": "A",
+                            "fixed_head_m": 100.0,
+                        },
+                        {
+                            "id": "B",
+                            "fixed_head_m": 95.0,
+                        },
+                    ],
+                    "pipes": [
+                        {
+                            "id": "P1",
+                            "start_node": "A",
+                            "end_node": "B",
+                            "friction_factor": 0.02,
+                            "length_m": 100.0,
+                            "diameter_m": 0.15,
+                            "loss_coefficient": 0.0,
+                        },
+                    ],
+                },
+            },
+        )
+
+        data = json.loads(result)
+
+        self.assertEqual(data["status"], "PASS")
+        self.assertTrue(data["verification"]["passed"])
+
+        quantities = data["result"]["quantities"]
+
+        self.assertEqual(quantities["node_count"], 2)
+        self.assertEqual(quantities["pipe_count"], 1)
+        self.assertAlmostEqual(
+            quantities["pipes"][0]["flow_rate_m3_s"],
+            0.047925137654,
+            places=9,
+        )
+
+    async def test_pipe_network_tool_rejects_invalid_pipe_properties(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "pipe_network",
+                "parameters": {
+                    "nodes": [
+                        {"id": "A", "fixed_head_m": 100.0},
+                        {"id": "B", "fixed_head_m": 95.0},
+                    ],
+                    "pipes": [
+                        {
+                            "id": "P1",
+                            "start_node": "A",
+                            "end_node": "B",
+                            "friction_factor": 0.0,
+                            "length_m": 100.0,
+                            "diameter_m": 0.15,
+                        },
+                    ],
+                },
+            },
+        )
+
+        data = json.loads(result)
+
+        self.assertEqual(data["status"], "REJECTED")
+        self.assertFalse(data["validation"]["valid"])
+
+
     async def test_equivalent_pipe_series_tool_passes_verification(self):
         result = await self.call_tool(
             "calculate_fluid_quantity",
@@ -927,7 +1003,7 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(result.startswith("error:"))
 
-    async def test_fluid_tool_schema_declares_twelve_methods(self):
+    async def test_fluid_tool_schema_declares_thirteen_methods(self):
         matches = [
             item["function"]
             for item in serve.TOOLS
@@ -949,10 +1025,37 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
                 "combined_pipe_head_loss",
+                "pipe_network",
                 "equivalent_pipe_resistance_series",
                 "equivalent_pipe_resistance_parallel",
             ],
         )
+
+        parameter_properties = schema["properties"]["parameters"]["properties"]
+
+        self.assertIn("nodes", parameter_properties)
+        self.assertIn("pipes", parameter_properties)
+
+        node_schema = parameter_properties["nodes"]["items"]
+        self.assertEqual(
+            node_schema["required"],
+            ["id"],
+        )
+        self.assertFalse(node_schema["additionalProperties"])
+
+        pipe_schema = parameter_properties["pipes"]["items"]
+        self.assertEqual(
+            pipe_schema["required"],
+            [
+                "id",
+                "start_node",
+                "end_node",
+                "friction_factor",
+                "length_m",
+                "diameter_m",
+            ],
+        )
+        self.assertFalse(pipe_schema["additionalProperties"])
 
     async def test_fluid_tool_registered_once(self):
         names = [

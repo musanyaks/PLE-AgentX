@@ -24,7 +24,7 @@ class FluidResult:
     """Structured result from a fluid mechanics calculation."""
 
     method: str
-    quantities: dict[str, float | str]
+    quantities: dict[str, Any]
     units: dict[str, str]
     assumptions: tuple[str, ...]
 
@@ -57,24 +57,55 @@ def _validate_finite(**values: Any) -> None:
             raise ValueError(f"{name} must be finite and numeric.")
 
 
+def _validate_result_value(name: str, value: Any) -> None:
+    """Recursively validate JSON-compatible calculated result values."""
+
+    if isinstance(value, str):
+        if not value.strip():
+            raise ValueError(
+                f"Calculated quantity '{name}' cannot be an empty string."
+            )
+        return
+
+    if isinstance(value, dict):
+        for key, nested_value in value.items():
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(
+                    f"Calculated quantity '{name}' contains an invalid "
+                    "dictionary key."
+                )
+
+            _validate_result_value(
+                f"{name}.{key}",
+                nested_value,
+            )
+        return
+
+    if isinstance(value, list):
+        for index, nested_value in enumerate(value):
+            _validate_result_value(
+                f"{name}[{index}]",
+                nested_value,
+            )
+        return
+
+    if not is_finite_number(value):
+        raise ArithmeticError(
+            f"Calculated quantity '{name}' is not finite or "
+            "JSON-compatible."
+        )
+
+
 def _build_result(
     method: str,
-    quantities: dict[str, float | str],
+    quantities: dict[str, Any],
     units: dict[str, str],
     assumptions: tuple[str, ...],
 ) -> FluidResult:
-    """Reject invalid calculated quantities."""
+    """Reject invalid scalar and nested calculated quantities."""
 
     for name, value in quantities.items():
-        if isinstance(value, str):
-            if not value.strip():
-                raise ValueError(
-                    f"Calculated quantity '{name}' cannot be an empty string."
-                )
-        elif not is_finite_number(value):
-            raise ArithmeticError(
-                f"Calculated quantity '{name}' is not finite or numeric."
-            )
+        _validate_result_value(name, value)
 
     return FluidResult(
         method=method,
@@ -1161,3 +1192,545 @@ def calculate_equivalent_pipe_resistance_parallel(
             "Minor losses, elevation changes, pumps and turbines are excluded.",
         ),
     )
+
+
+def calculate_pipe_network(
+    nodes: list[dict[str, Any]],
+    pipes: list[dict[str, Any]],
+    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    head_tolerance_m: float = 1e-8,
+    flow_tolerance_m3_s: float = 1e-9,
+    max_iterations: int = 10000,
+) -> FluidResult:
+    """Solve a steady incompressible pipe network using coordinate bisection.
+
+    Nodes with fixed_head_m are hydraulic-head boundaries. Other nodes
+    are junctions with optional external demand_m3_s (positive withdrawal,
+    negative injection).
+
+    Pipe flow is signed from start_node to end_node. Darcy friction
+    factors are fixed, and optional minor losses are represented by K.
+
+    Pumps, turbines, transient effects and automatic friction-factor
+    iteration are excluded.
+    """
+
+    _validate_positive(gravity_m_s2=gravity_m_s2)
+    _validate_positive(
+        head_tolerance_m=head_tolerance_m,
+        flow_tolerance_m3_s=flow_tolerance_m3_s,
+    )
+
+    if (
+        isinstance(max_iterations, bool)
+        or not isinstance(max_iterations, int)
+        or max_iterations <= 0
+    ):
+        raise ValueError("max_iterations must be a positive integer.")
+
+    if not isinstance(nodes, list) or len(nodes) < 2:
+        raise ValueError("At least two network nodes are required.")
+
+    if not isinstance(pipes, list) or not pipes:
+        raise ValueError("At least one network pipe is required.")
+
+    if len(nodes) > 50 or len(pipes) > 100:
+        raise ValueError("Network limits are 50 nodes and 100 pipes.")
+
+    node_data: dict[str, dict[str, Any]] = {}
+    heads: dict[str, float] = {}
+    demands: dict[str, float] = {}
+    fixed_nodes: set[str] = set()
+    junctions: list[str] = []
+
+    for index, node in enumerate(nodes):
+        if not isinstance(node, dict):
+            raise ValueError(f"Node {index} must be a dictionary.")
+
+
+        allowed_node_keys = {
+            "id",
+            "fixed_head_m",
+            "demand_m3_s",
+        }
+        unknown_node_keys = set(node) - allowed_node_keys
+        if unknown_node_keys:
+            raise ValueError(
+                f"Node {index} contains unsupported fields: "
+                f"{unknown_node_keys!r}."
+            )
+
+        node_id = node.get("id")
+
+
+        if not isinstance(node_id, str) or not node_id.strip():
+            raise ValueError(f"Node {index} requires a non-empty string id.")
+
+        if node_id in node_data:
+            raise ValueError(f"Duplicate node id: {node_id}.")
+
+        has_fixed_head = "fixed_head_m" in node
+        has_demand = "demand_m3_s" in node
+
+        if has_fixed_head == has_demand:
+            raise ValueError(
+                f"Node {node_id} must specify exactly one of "
+                "fixed_head_m or demand_m3_s."
+            )
+
+        if has_fixed_head:
+            value = node["fixed_head_m"]
+            _validate_finite(**{f"{node_id}.fixed_head_m": value})
+            heads[node_id] = float(value)
+            fixed_nodes.add(node_id)
+        else:
+            value = node["demand_m3_s"]
+            _validate_finite(**{f"{node_id}.demand_m3_s": value})
+            demands[node_id] = float(value)
+            junctions.append(node_id)
+
+        node_data[node_id] = node
+
+    if not fixed_nodes:
+        raise ValueError("At least one fixed-head boundary is required.")
+
+    pipe_data: list[dict[str, Any]] = []
+    pipe_ids: set[str] = set()
+    adjacency: dict[str, list[int]] = {
+        node_id: [] for node_id in node_data
+    }
+
+    for index, pipe in enumerate(pipes):
+        if not isinstance(pipe, dict):
+            raise ValueError(f"Pipe {index} must be a dictionary.")
+
+        allowed_pipe_keys = {
+            "id",
+            "start_node",
+            "end_node",
+            "friction_factor",
+            "length_m",
+            "diameter_m",
+            "loss_coefficient",
+        }
+        unknown_pipe_keys = set(pipe) - allowed_pipe_keys
+
+        if unknown_pipe_keys:
+            raise ValueError(
+                f"Pipe {index} contains unsupported fields: "
+                f"{unknown_pipe_keys!r}."
+            )
+        pipe_id = pipe.get("id")
+        start = pipe.get("start_node")
+        end = pipe.get("end_node")
+
+        if not isinstance(pipe_id, str) or not pipe_id.strip():
+            raise ValueError(f"Pipe {index} requires a non-empty string id.")
+
+        if pipe_id in pipe_ids:
+            raise ValueError(f"Duplicate pipe id: {pipe_id}.")
+
+        if (
+            not isinstance(start, str)
+            or not start.strip()
+            or not isinstance(end, str)
+            or not end.strip()
+        ):
+            raise ValueError(
+                f"Pipe {pipe_id} requires valid string endpoint identifiers."
+            )
+
+        if start not in node_data or end not in node_data:
+            raise ValueError(
+                f"Pipe {pipe_id} references an unknown node."
+            )
+
+        if start == end:
+            raise ValueError(
+                f"Pipe {pipe_id} cannot connect a node to itself."
+            )
+
+        friction = pipe.get("friction_factor")
+        length = pipe.get("length_m")
+        diameter = pipe.get("diameter_m")
+        coefficient = pipe.get("loss_coefficient", 0.0)
+
+        _validate_positive(
+            **{
+                f"{pipe_id}.friction_factor": friction,
+                f"{pipe_id}.length_m": length,
+                f"{pipe_id}.diameter_m": diameter,
+            }
+        )
+        _validate_non_negative(
+            **{f"{pipe_id}.loss_coefficient": coefficient}
+        )
+
+        log_friction_loss = (
+            math.log(friction)
+            + math.log(length)
+            - math.log(diameter)
+        )
+
+        log_loss_factor = log_friction_loss
+
+        if coefficient > 0.0:
+            log_minor_loss = math.log(coefficient)
+            larger = max(log_friction_loss, log_minor_loss)
+            smaller = min(log_friction_loss, log_minor_loss)
+            log_loss_factor = (
+                larger + math.log1p(math.exp(smaller - larger))
+            )
+
+        log_resistance = (
+            math.log(8.0)
+            - math.log(gravity_m_s2)
+            - 2.0 * math.log(math.pi)
+            - 4.0 * math.log(diameter)
+            + log_loss_factor
+        )
+
+        resistance = _positive_float_from_log(
+            log_resistance,
+            f"{pipe_id} resistance",
+        )
+
+        pipe_ids.add(pipe_id)
+        pipe_index = len(pipe_data)
+
+        pipe_data.append({
+            "id": pipe_id,
+            "start_node": start,
+            "end_node": end,
+            "resistance": resistance,
+            "friction_factor": float(friction),
+            "length_m": float(length),
+            "diameter_m": float(diameter),
+            "loss_coefficient": float(coefficient),
+        })
+
+        adjacency[start].append(pipe_index)
+        adjacency[end].append(pipe_index)
+
+    # Every connected component must contain a fixed-head boundary.
+    visited: set[str] = set()
+
+    for initial_node in node_data:
+        if initial_node in visited:
+            continue
+
+        stack = [initial_node]
+        component: set[str] = set()
+
+        while stack:
+            current = stack.pop()
+
+            if current in visited:
+                continue
+
+            visited.add(current)
+            component.add(current)
+
+            for pipe_index in adjacency[current]:
+                pipe = pipe_data[pipe_index]
+                other = (
+                    pipe["end_node"]
+                    if pipe["start_node"] == current
+                    else pipe["start_node"]
+                )
+                if other not in visited:
+                    stack.append(other)
+
+        if not component.intersection(fixed_nodes):
+            raise ValueError(
+                "Every connected network component must contain "
+                "at least one fixed-head boundary."
+            )
+
+    def pipe_flow(pipe: dict[str, Any]) -> float:
+        delta_head = (
+            heads[pipe["start_node"]] - heads[pipe["end_node"]]
+        )
+
+        if delta_head == 0.0:
+            return 0.0
+
+        if not math.isfinite(delta_head):
+            raise ArithmeticError(
+                f"Pipe {pipe['id']} has an unrepresentable head difference."
+            )
+
+        log_flow_magnitude = 0.5 * (
+            math.log(abs(delta_head))
+            - math.log(pipe["resistance"])
+        )
+
+        magnitude = _positive_float_from_log(
+            log_flow_magnitude,
+            f"{pipe['id']} flow magnitude",
+        )
+
+        flow = math.copysign(magnitude, delta_head)
+
+        if not math.isfinite(flow):
+            raise ArithmeticError(
+                f"Pipe {pipe['id']} produced a non-finite flow."
+            )
+
+        return flow
+
+    def node_outflow(node_id: str) -> float:
+        contributions = []
+
+        for pipe_index in adjacency[node_id]:
+            pipe = pipe_data[pipe_index]
+            flow = pipe_flow(pipe)
+
+            contributions.append(
+                flow if pipe["start_node"] == node_id else -flow
+            )
+
+        return math.fsum(contributions)
+
+    def junction_residual(node_id: str) -> float:
+        return math.fsum([
+            node_outflow(node_id),
+            demands[node_id],
+        ])
+
+    # Initialize junction heads using the mean boundary head.
+    initial_head = math.fsum(
+        heads[node_id] for node_id in fixed_nodes
+    ) / len(fixed_nodes)
+
+    for node_id in junctions:
+        heads[node_id] = initial_head
+
+    converged = not junctions
+    completed_sweeps = 0
+
+    for sweep in (
+        range(1, max_iterations + 1) if junctions else ()
+    ):
+        for node_id in junctions:
+            current_head = heads[node_id]
+            maximum_head_magnitude = max(
+                abs(value) for value in heads.values()
+            )
+            step = max(
+                1.0,
+                abs(current_head) * 0.1,
+                maximum_head_magnitude,
+            )
+
+            lower = current_head - step
+            upper = current_head + step
+
+            if not math.isfinite(lower) or not math.isfinite(upper):
+                raise ArithmeticError(
+                    f"Initial head bracket is not representable "
+                    f"at junction {node_id}."
+                )
+
+            lower_residual = _junction_residual_with_head(
+                node_id, lower, heads, junction_residual
+            )
+            upper_residual = _junction_residual_with_head(
+                node_id, upper, heads, junction_residual
+            )
+
+            expansions = 0
+            while lower_residual > 0.0 or upper_residual < 0.0:
+                expansions += 1
+
+                if (
+                    expansions > 100
+                    or step > float.fromhex("0x1.fffffffffffffp+1023") / 2.0
+                ):
+                    raise ArithmeticError(
+                        f"Could not bracket the head at junction {node_id}."
+                    )
+
+                step *= 2.0
+                lower = current_head - step
+                upper = current_head + step
+
+                if not math.isfinite(lower) or not math.isfinite(upper):
+                    raise ArithmeticError(
+                        f"Head bracket became non-finite "
+                        f"at junction {node_id}."
+                    )
+
+                lower_residual = _junction_residual_with_head(
+                    node_id, lower, heads, junction_residual
+                )
+                upper_residual = _junction_residual_with_head(
+                    node_id, upper, heads, junction_residual
+                )
+
+            for _ in range(200):
+                midpoint = lower / 2.0 + upper / 2.0
+
+                if midpoint == lower or midpoint == upper:
+                    break
+
+                midpoint_residual = _junction_residual_with_head(
+                    node_id, midpoint, heads, junction_residual
+                )
+
+                if midpoint_residual > 0.0:
+                    upper = midpoint
+                else:
+                    lower = midpoint
+
+                if (
+                    upper / 2.0 - lower / 2.0
+                    <= head_tolerance_m / 2.0
+                ):
+                    break
+
+            heads[node_id] = lower / 2.0 + upper / 2.0
+
+        completed_sweeps = sweep
+
+        residuals = {
+            node_id: junction_residual(node_id)
+            for node_id in junctions
+        }
+
+        if all(
+            abs(residual) <= flow_tolerance_m3_s
+            for residual in residuals.values()
+        ):
+            converged = True
+            break
+
+    if not converged:
+        raise ArithmeticError(
+            "Pipe-network solver did not converge within "
+            f"{max_iterations} sweeps. Maximum junction residual: "
+            f"{max(abs(value) for value in residuals.values()):.6g} m^3/s."
+        )
+
+    pipe_results = []
+    for pipe in pipe_data:
+        flow = pipe_flow(pipe)
+        if flow == 0.0:
+            velocity = 0.0
+        else:
+            log_velocity = (
+                math.log(4.0)
+                + math.log(abs(flow))
+                - math.log(math.pi)
+                - 2.0 * math.log(pipe["diameter_m"])
+            )
+
+            velocity = _positive_float_from_log(
+                log_velocity,
+                f"{pipe['id']} velocity",
+            )
+
+        head_loss = (
+            heads[pipe["start_node"]]
+            - heads[pipe["end_node"]]
+        )
+
+        if not math.isfinite(head_loss):
+            raise ArithmeticError(
+                f"Pipe {pipe['id']} has an unrepresentable head loss."
+            )
+
+        pipe_results.append({
+            "pipe_id": pipe["id"],
+            "start_node": pipe["start_node"],
+            "end_node": pipe["end_node"],
+            "resistance_s2_per_m5": pipe["resistance"],
+            "flow_rate_m3_s": flow,
+            "velocity_m_s": velocity,
+            "head_loss_m": head_loss,
+            "flow_direction": (
+                "start_to_end"
+                if flow > 0
+                else "end_to_start"
+                if flow < 0
+                else "zero"
+            ),
+        })
+
+    node_results = []
+
+    for node_id in node_data:
+        outward_flow = node_outflow(node_id)
+
+        node_results.append({
+            "node_id": node_id,
+            "node_type": (
+                "boundary"
+                if node_id in fixed_nodes
+                else "junction"
+            ),
+            "hydraulic_head_m": heads[node_id],
+            "demand_m3_s": demands.get(node_id, 0.0),
+            "boundary_supply_m3_s": (
+                outward_flow if node_id in fixed_nodes else 0.0
+            ),
+            "continuity_residual_m3_s": (
+                0.0
+                if node_id in fixed_nodes
+                else junction_residual(node_id)
+            ),
+        })
+
+    return _build_result(
+        method="pipe_network",
+        quantities={
+            "iterations": completed_sweeps,
+            "node_count": len(node_data),
+            "pipe_count": len(pipe_data),
+            "maximum_junction_residual_m3_s": max(
+                (
+                    abs(junction_residual(node_id))
+                    for node_id in junctions
+                ),
+                default=0.0,
+            ),
+            "nodes": node_results,
+            "pipes": pipe_results,
+        },
+        units={
+            "iterations": "sweeps",
+            "node_count": "nodes",
+            "pipe_count": "pipes",
+            "maximum_junction_residual_m3_s": "m^3/s",
+            "nodes": "structured",
+            "pipes": "structured",
+        },
+        assumptions=(
+            "Flow is steady and incompressible.",
+            "Pipes are circular with constant internal diameters.",
+            "Darcy friction factors are fixed at their supplied values.",
+            "Minor losses are represented by fixed loss coefficients.",
+            "Hydraulic head is used as the network energy variable.",
+            "Positive junction demand represents external withdrawal.",
+            "Negative junction demand represents external injection.",
+            "Boundary supply is calculated from the solved pipe flows.",
+            "Pumps, turbines and transient effects are excluded.",
+        ),
+    )
+
+
+def _junction_residual_with_head(
+    node_id: str,
+    candidate_head: float,
+    heads: dict[str, float],
+    residual_function: Any,
+) -> float:
+    """Evaluate one junction residual at a trial hydraulic head."""
+
+    original_head = heads[node_id]
+    heads[node_id] = candidate_head
+
+    try:
+        return residual_function(node_id)
+    finally:
+        heads[node_id] = original_head

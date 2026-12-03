@@ -19,6 +19,7 @@ from agent.engineering.fluid_mechanics import (
     calculate_combined_pipe_head_loss,
     calculate_equivalent_pipe_resistance_series,
     calculate_equivalent_pipe_resistance_parallel,
+    calculate_pipe_network,
 )
 from agent.engineering.validation import (
     MAX_VERIFICATION_TOLERANCE,
@@ -197,6 +198,34 @@ FLUID_SPECIFICATIONS = {
             minimum=0.0,
         ),
     ),
+    "pipe_network": (
+        ParameterSpec("nodes"),
+        ParameterSpec("pipes"),
+        ParameterSpec(
+            "gravity_m_s2",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "head_tolerance_m",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "flow_tolerance_m3_s",
+            numeric=True,
+            minimum=0.0,
+            required=False,
+        ),
+        ParameterSpec(
+            "max_iterations",
+            numeric=True,
+            minimum=1.0,
+            required=False,
+        ),
+    ),
     "flow_regime": (
         ParameterSpec("reynolds_number", numeric=True, minimum=0.0),
     ),
@@ -216,6 +245,7 @@ FLUID_CALCULATORS: dict[str, Callable[..., FluidResult]] = {
     "darcy_weisbach_head_loss": calculate_darcy_weisbach_head_loss,
     "minor_head_loss": calculate_minor_head_loss,
     "combined_pipe_head_loss": calculate_combined_pipe_head_loss,
+    "pipe_network": calculate_pipe_network,
 }
 
 
@@ -252,6 +282,12 @@ FLUID_DEFAULTS = {
         "pump_head_m": 0.0,
         "turbine_head_m": 0.0,
         "head_loss_m": 0.0,
+    },
+    "pipe_network": {
+        "gravity_m_s2": STANDARD_GRAVITY_M_S2,
+        "head_tolerance_m": 1e-8,
+        "flow_tolerance_m3_s": 1e-9,
+        "max_iterations": 10000,
     },
 }
 
@@ -303,6 +339,12 @@ FLUID_STRICTLY_POSITIVE = {
     "bernoulli": {
         "density_kg_m3",
         "gravity_m_s2",
+    },
+    "pipe_network": {
+        "gravity_m_s2",
+        "head_tolerance_m",
+        "flow_tolerance_m3_s",
+        "max_iterations",
     },
 }
 
@@ -358,6 +400,206 @@ def _rejected(
             issues=(ValidationIssue(parameter, code, message),),
         ),
     )
+
+
+def _validate_pipe_network_inputs(
+    parameters: dict[str, Any],
+) -> list[ValidationIssue]:
+    """Validate the structure and physical inputs of a pipe network."""
+
+    issues: list[ValidationIssue] = []
+
+    def add_issue(name: str, code: str, message: str) -> None:
+        issues.append(ValidationIssue(name, code, message))
+
+    nodes = parameters.get("nodes")
+    pipes = parameters.get("pipes")
+
+    if not isinstance(nodes, list):
+        add_issue("nodes", "invalid_type", "Nodes must be supplied as a list.")
+        nodes = []
+    elif not 2 <= len(nodes) <= 50:
+        add_issue("nodes", "invalid_count", "A network must contain between 2 and 50 nodes.")
+
+    if not isinstance(pipes, list):
+        add_issue("pipes", "invalid_type", "Pipes must be supplied as a list.")
+        pipes = []
+    elif not 1 <= len(pipes) <= 100:
+        add_issue("pipes", "invalid_count", "A network must contain between 1 and 100 pipes.")
+
+    node_ids: set[str] = set()
+    boundary_ids: set[str] = set()
+
+    allowed_node_keys = {"id", "fixed_head_m", "demand_m3_s"}
+
+    for index, node in enumerate(nodes):
+        label = f"nodes[{index}]"
+
+        if not isinstance(node, dict):
+            add_issue(label, "invalid_type", "Each node must be a dictionary.")
+            continue
+
+        unknown = set(node) - allowed_node_keys
+        if unknown:
+            add_issue(label, "unknown_field", f"Unsupported node fields: {unknown!r}.")
+
+        node_id = node.get("id")
+        if not isinstance(node_id, str) or not node_id.strip():
+            add_issue(f"{label}.id", "invalid_id", "Node ID must be a non-empty string.")
+        elif node_id in node_ids:
+            add_issue(f"{label}.id", "duplicate_id", f"Duplicate node ID: {node_id!r}.")
+        else:
+            node_ids.add(node_id)
+
+        has_head = "fixed_head_m" in node
+        has_demand = "demand_m3_s" in node
+
+        if has_head == has_demand:
+            add_issue(
+                label,
+                "invalid_node_type",
+                "Each node must specify exactly one of fixed_head_m or demand_m3_s.",
+            )
+
+        for field in ("fixed_head_m", "demand_m3_s"):
+            if field in node:
+                if not is_finite_number(node[field]):
+                    add_issue(
+                        f"{label}.{field}",
+                        "not_finite",
+                        f"{field} must be a finite numeric value.",
+                    )
+
+        if has_head and is_finite_number(node.get("fixed_head_m")):
+            if isinstance(node_id, str) and node_id.strip():
+                boundary_ids.add(node_id)
+
+    allowed_pipe_keys = {
+        "id",
+        "start_node",
+        "end_node",
+        "friction_factor",
+        "length_m",
+        "diameter_m",
+        "loss_coefficient",
+    }
+
+    pipe_ids: set[str] = set()
+    adjacency: dict[str, set[str]] = {
+        node_id: set() for node_id in node_ids
+    }
+
+    for index, pipe in enumerate(pipes):
+        label = f"pipes[{index}]"
+
+        if not isinstance(pipe, dict):
+            add_issue(label, "invalid_type", "Each pipe must be a dictionary.")
+            continue
+
+        unknown = set(pipe) - allowed_pipe_keys
+        if unknown:
+            add_issue(label, "unknown_field", f"Unsupported pipe fields: {unknown!r}.")
+
+        pipe_id = pipe.get("id")
+        if not isinstance(pipe_id, str) or not pipe_id.strip():
+            add_issue(f"{label}.id", "invalid_id", "Pipe ID must be a non-empty string.")
+        elif pipe_id in pipe_ids:
+            add_issue(f"{label}.id", "duplicate_id", f"Duplicate pipe ID: {pipe_id!r}.")
+        else:
+            pipe_ids.add(pipe_id)
+
+        start = pipe.get("start_node")
+        end = pipe.get("end_node")
+
+        for field, endpoint in (("start_node", start), ("end_node", end)):
+            if not isinstance(endpoint, str) or not endpoint.strip():
+                add_issue(
+                    f"{label}.{field}",
+                    "invalid_endpoint",
+                    f"{field} must be a non-empty node ID.",
+                )
+            elif endpoint not in node_ids:
+                add_issue(
+                    f"{label}.{field}",
+                    "unknown_node",
+                    f"Unknown node ID: {endpoint!r}.",
+                )
+
+        if (
+            isinstance(start, str)
+            and isinstance(end, str)
+            and start in node_ids
+            and end in node_ids
+        ):
+            if start == end:
+                add_issue(label, "self_loop", "A pipe cannot connect a node to itself.")
+            else:
+                adjacency[start].add(end)
+                adjacency[end].add(start)
+
+        for field in ("friction_factor", "length_m", "diameter_m"):
+            value = pipe.get(field)
+
+            if not is_finite_number(value):
+                add_issue(
+                    f"{label}.{field}",
+                    "not_numeric",
+                    f"{field} must be a finite numeric value.",
+                )
+            elif value <= 0:
+                add_issue(
+                    f"{label}.{field}",
+                    "not_positive",
+                    f"{field} must be greater than zero.",
+                )
+
+        if "loss_coefficient" in pipe:
+            value = pipe["loss_coefficient"]
+            if not is_finite_number(value):
+                add_issue(
+                    f"{label}.loss_coefficient",
+                    "not_numeric",
+                    "loss_coefficient must be a finite numeric value.",
+                )
+            elif value < 0:
+                add_issue(
+                    f"{label}.loss_coefficient",
+                    "below_minimum",
+                    "loss_coefficient must be non-negative.",
+                )
+
+    # Every connected component must contain a fixed-head boundary.
+    visited: set[str] = set()
+
+    for node_id in node_ids:
+        if node_id in visited:
+            continue
+
+        component: set[str] = set()
+        stack = [node_id]
+
+        while stack:
+            current = stack.pop()
+            if current in visited:
+                continue
+
+            visited.add(current)
+            component.add(current)
+            stack.extend(adjacency[current] - visited)
+
+        if not component.intersection(boundary_ids):
+            add_issue(
+                "nodes",
+                "missing_boundary",
+                f"Connected component {sorted(component)!r} "
+                "must contain at least one fixed-head boundary node.",
+            )
+
+    if not pipes or not nodes:
+        # The count and type errors above already explain the missing inputs.
+        pass
+
+    return issues
 
 
 def calculate_fluid_quantity(
@@ -452,6 +694,23 @@ def calculate_fluid_quantity(
                             f"'{parameter_name}' must be non-negative.",
                         )
                     )
+
+    if method == "pipe_network":
+        issues.extend(_validate_pipe_network_inputs(parameters))
+
+        max_iterations = parameters.get("max_iterations")
+
+        if (
+            isinstance(max_iterations, float)
+            and is_finite_number(max_iterations)
+        ):
+            issues.append(
+                ValidationIssue(
+                    "max_iterations",
+                    "invalid_integer",
+                    "max_iterations must be a positive integer.",
+                )
+            )
 
     for name in FLUID_STRICTLY_POSITIVE[method]:
         value = parameters.get(name)

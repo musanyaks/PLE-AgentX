@@ -560,7 +560,19 @@ TOOLS = [
         "loss subtract energy. Gravity defaults to 9.80665 m/s^2. These "
         "calculations assume the stated idealized models and do not perform "
         "pipe-network design, transient flow analysis, cavitation analysis, "
-        "or hydraulic code compliance.",
+        "or hydraulic code compliance. "
+        "Pipe-network analysis solves steady-state incompressible flow "
+        "through connected circular pipes with fixed Darcy friction factors. "
+        "Supply nodes as objects with id and exactly one of fixed_head_m "
+        "or demand_m3_s; positive demand means withdrawal and negative "
+        "demand means injection. Supply pipes with id, start_node, end_node, "
+        "friction_factor, length_m, diameter_m, and optional "
+        "loss_coefficient. Pipe flow is signed from start_node to end_node. "
+        "Every connected component must contain at least one fixed-head "
+        "boundary. Junctions with no external demand must explicitly use "
+        "demand_m3_s: 0.0. Boundary-node supply is calculated. The solver "
+        "supports up to 50 nodes and 100 pipes. It excludes pumps, turbines, "
+        "transient flow, and automatic friction-factor iteration. ",
         ["method", "parameters"],
         method={
             "type": "string",
@@ -575,6 +587,7 @@ TOOLS = [
                 "darcy_weisbach_head_loss",
                 "minor_head_loss",
                 "combined_pipe_head_loss",
+                "pipe_network",
                 "equivalent_pipe_resistance_series",
                 "equivalent_pipe_resistance_parallel",
             ],
@@ -592,6 +605,67 @@ TOOLS = [
                     "items": {
                         "type": "number",
                         "minimum": 0,
+                    },
+                },
+                "nodes": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 50,
+                    "description": (
+                        "Network nodes. Each node requires an id and exactly "
+                        "one of fixed_head_m or demand_m3_s."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string"},
+                            "fixed_head_m": {"type": "number"},
+                            "demand_m3_s": {"type": "number"},
+                        },
+                        "required": ["id"],
+                        "additionalProperties": False,
+                    },
+                },
+                "pipes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "description": (
+                        "Circular network pipes with fixed Darcy friction "
+                        "factors and optional minor-loss coefficients."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string"},
+                            "start_node": {"type": "string"},
+                            "end_node": {"type": "string"},
+                            "friction_factor": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                            },
+                            "length_m": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                            },
+                            "diameter_m": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                            },
+                            "loss_coefficient": {
+                                "type": "number",
+                                "minimum": 0,
+                            },
+                        },
+                        "required": [
+                            "id",
+                            "start_node",
+                            "end_node",
+                            "friction_factor",
+                            "length_m",
+                            "diameter_m",
+                        ],
+                        "additionalProperties": False,
                     },
                 },
             },
