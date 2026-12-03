@@ -126,5 +126,45 @@ class ClassifierTests(unittest.TestCase):
         self.assertIn("thermodynamics", result.domains)
         self.assertIn("mechanical", result.domains)
 
+class ClassifierRegressionTests(unittest.TestCase):
+
+    def test_generic_power_does_not_imply_electrical(self):
+        result = classify_task(
+            "Calculate the power required to lift a 500 kg load."
+        )
+        self.assertNotEqual(result.primary_domain, "electrical")
+
+    def test_agricultural_soil_moisture_does_not_imply_civil(self):
+        result = classify_task(
+            "Analyze soil moisture for agricultural planning."
+        )
+        self.assertNotEqual(result.primary_domain, "civil")
+
+    def test_semiconductor_conduction_does_not_imply_thermodynamics(self):
+        result = classify_task(
+            "Explain conduction in a semiconductor."
+        )
+        self.assertNotEqual(result.primary_domain, "thermodynamics")
+
+    def test_pump_pipe_network_recognizes_fluid_and_mechanical(self):
+        result = classify_task(
+            "Design a pump and calculate pressure losses in a pipe network."
+        )
+        self.assertIn("fluid", result.domains)
+        self.assertIn("mechanical", result.domains)
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+
+    def test_steam_turbine_thermal_efficiency_is_recognized(self):
+        result = classify_task(
+            "Calculate the thermal efficiency of a steam turbine."
+        )
+        self.assertIn("thermodynamics", result.domains)
+
+    def test_confidence_is_bounded(self):
+        result = classify_task(
+            "Calculate electrical power in a three-phase circuit."
+        )
+        self.assertGreaterEqual(result.confidence, 0.0)
+        self.assertLessEqual(result.confidence, 1.0)
 if __name__ == "__main__":
     unittest.main()
