@@ -35,7 +35,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Combined major and minor pipe head-loss calculation and independent verification are implemented. Complete pipe-network solving, broader engineering capabilities, and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Fluid capabilities include combined major and minor pipe head-loss calculations and complete pipe-network flow-distribution solving, supported by independent verification. Core engineering workflows and regression tests are established. Further engineering capabilities, agent reliability improvements, and official competition evaluation remain in progress.
 
 ---
 
