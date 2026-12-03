@@ -15,33 +15,61 @@ class Classification:
 
 DOMAIN_KEYWORDS = {
     "structural": {
-        "structural", "beam", "column", "shear", "moment",
+        "structural", "shear", "steel beam", "concrete beam",
+        "beam analysis", "beam design", "structural column",
+        "steel column", "column design", "bending moment",
         "seismic", "diaphragm", "wind load", "roof deck",
         "reinforcement", "rebar", "steel frame", "foundation load",
         "lateral load", "connection design", "truss",
+        "bolted steel connection", "steel connection",
+        "axial buckling", "buckling", "compression member",
+        "reinforced concrete foundation", "girder",
+        "midspan deflection", "simply supported",
+        "welded gusset plate", "steel support frame",
+        "retaining structure", "euler instability",
+        "reinforcing bar", "reinforced concrete retaining wall",
+        "steel support structure",
     },
     "civil": {
         "civil", "site model", "earthwork", "grading",
-        "drainage", "stormwater", "spillway", "compaction",
+        "stormwater", "road drainage", "stormwater drainage",
+        "drainage system", "drainage design",
+        "spillway", "compaction",
         "settlement", "shoring", "excavation", "road",
-        "pavement", "survey", "landscape", "footing",
+        "pavement", "land survey", "land surveying",
+        "topographic survey", "topographical survey", "site survey",
+        "footing settlement",
         "geotechnical", "soil compaction", "soil bearing capacity",
         "soil mechanics", "soil stabilization", "soil permeability",
+        "cut and fill", "highway alignment", "embankment",
+        "compacted earth", "contour based terrain model",
     },
     "electrical": {
-        "electrical", "voltage", "current", "transformer",
-        "cable sizing", "circuit", "switchgear", "electrical power",
+        "electrical", "low voltage", "high voltage", "voltage drop",
+        "voltage divider", "voltage regulation",
+        "electrical current", "current in a circuit",
+        "circuit current", "transformer",
+        "cable sizing", "electrical circuit", "supply circuit",
+        "power circuit", "switchgear", "electrical power",
         "three phase",
-        "solar", "photovoltaic", "backfeed", "energization",
+        "solar array", "solar panel", "solar inverter",
+        "photovoltaic", "backfeed", "energization",
         "protection relay", "load flow", "single line",
         "medium voltage", "low voltage",
+        "conductor cross sectional area", "power cable",
     },
     "mechanical": {
-        "mechanical", "hvac", "cooling", "chiller",
+        "mechanical", "hvac", "cooling capacity",
+        "cooling system", "cooling load", "chiller",
         "heat rejection", "heat exchanger", "ventilation",
-        "piping", "pump",
+        "piping", "centrifugal pump", "industrial pump",
+        "pump sizing", "pump selection", "pump system",
+        "design a pump",
         "refrigeration", "ductwork", "mep routing",
-        "pressure drop", "combustion",
+        "pressure drop", "combustion", "compressor",
+        "rotating shaft", "rolling element bearing",
+        "compressed air", "industrial gearbox", "gear ratio",
+        "rolling element bearings",
     },
     "fluid": {
         "fluid mechanics", "fluid properties",
@@ -55,6 +83,11 @@ DOMAIN_KEYWORDS = {
         "specific gravity", "specific weight",
         "flow regime", "flow classification",
         "laminar flow", "transitional flow", "turbulent flow",
+        "darcy weisbach", "orifice discharge", "venturi meter",
+        "frictional resistance", "pipe bends", "valve losses",
+        "water velocity", "discharge pipeline",
+        "oil pipeline", "water pipeline", "transmission pipeline",
+        "pressurized pipeline", "bends and valves",
     },
     "thermodynamics": {
         "thermodynamics", "thermodynamic",
@@ -65,6 +98,12 @@ DOMAIN_KEYWORDS = {
         "energy balance", "heat transfer",
         "specific heat", "heat capacity",
         "enthalpy", "phase change",
+        "refrigeration cycle", "vapor compression cycle",
+        "vapour compression cycle",
+        "entropy", "isothermal expansion", "reversible heat engine",
+        "insulated composite partition", "internal energy",
+        "constant volume process", "thermodynamic work",
+        "gas compression",
     },
 }
 
@@ -100,6 +139,30 @@ def classify_task(instruction: str) -> Classification:
 
         if detected:
             matches[domain] = detected
+
+    # A culvert is normally a civil indicator. Classify it as fluid
+    # mechanics only when the task also asks about hydraulic behaviour.
+    hydraulic_culvert_terms = {
+        "velocity", "pressure", "discharge", "flow",
+        "flowing", "hydraulic",
+    }
+    if (
+        "culvert" in text.split()
+        and any(term in text.split() for term in hydraulic_culvert_terms)
+    ):
+        fluid_matches = set(matches.get("fluid", ()))
+        fluid_matches.add("culvert hydraulics")
+        matches["fluid"] = tuple(sorted(fluid_matches))
+
+    # An orifice is a fluid-mechanics indicator when its discharge
+    # behaviour is explicitly being calculated.
+    if (
+        "orifice" in text.split()
+        and "discharge" in text.split()
+    ):
+        fluid_matches = set(matches.get("fluid", ()))
+        fluid_matches.add("orifice discharge")
+        matches["fluid"] = tuple(sorted(fluid_matches))
 
     if not matches:
         return Classification(

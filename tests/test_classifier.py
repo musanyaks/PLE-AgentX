@@ -166,5 +166,48 @@ class ClassifierRegressionTests(unittest.TestCase):
         )
         self.assertGreaterEqual(result.confidence, 0.0)
         self.assertLessEqual(result.confidence, 1.0)
+
+
+    def test_bolted_steel_connection_is_structural(self):
+        result = classify_task(
+            "Check the capacity of a bolted steel connection."
+        )
+        self.assertIn("structural", result.domains)
+
+    def test_axial_buckling_is_structural(self):
+        result = classify_task(
+            "Analyze the axial buckling capacity of a compression member."
+        )
+        self.assertIn("structural", result.domains)
+
+    def test_reinforced_concrete_foundation_and_soil_are_multidisciplinary(self):
+        result = classify_task(
+            "Design a reinforced concrete foundation and assess "
+            "soil bearing capacity."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertIn("structural", result.domains)
+        self.assertIn("civil", result.domains)
+
+    def test_refrigeration_cycle_and_heat_rejection_are_multidisciplinary(self):
+        result = classify_task(
+            "Design a refrigeration cycle and calculate its required "
+            "heat rejection."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertIn("mechanical", result.domains)
+        self.assertIn("thermodynamics", result.domains)
+
+    def test_topographic_survey_is_civil(self):
+        result = classify_task(
+            "Develop a topographic survey and site model for a road project."
+        )
+        self.assertIn("civil", result.domains)
+
+    def test_customer_satisfaction_survey_is_not_civil(self):
+        result = classify_task(
+            "Develop a customer satisfaction survey for a hotel."
+        )
+        self.assertEqual(result.primary_domain, "unknown")
 if __name__ == "__main__":
     unittest.main()

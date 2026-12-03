@@ -1,0 +1,1021 @@
+{
+  "summary": {
+    "total_cases": 36,
+    "primary_correct": 32,
+    "primary_accuracy": 0.8889,
+    "exact_domain_set_correct": 31,
+    "exact_domain_set_accuracy": 0.8611
+  },
+  "category_metrics": {
+    "multi": {
+      "cases": 6,
+      "primary_correct": 4,
+      "primary_accuracy": 0.6667
+    },
+    "single": {
+      "cases": 24,
+      "primary_correct": 22,
+      "primary_accuracy": 0.9167
+    },
+    "unknown": {
+      "cases": 6,
+      "primary_correct": 6,
+      "primary_accuracy": 1.0
+    }
+  },
+  "domain_metrics": {
+    "structural": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667
+    },
+    "civil": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "electrical": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "mechanical": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "fluid": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.8333,
+      "f1": 0.9091
+    },
+    "thermodynamics": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.8333,
+      "f1": 0.9091
+    },
+    "micro_average": {
+      "tp": 32,
+      "fp": 0,
+      "fn": 5,
+      "precision": 1.0,
+      "recall": 0.8649,
+      "f1": 0.9275
+    },
+    "macro_average": {
+      "precision": 1.0,
+      "recall": 0.8611,
+      "f1": 0.9141
+    }
+  },
+  "primary_confusion_matrix": {
+    "structural": {
+      "structural": 2,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 2
+    },
+    "civil": {
+      "structural": 0,
+      "civil": 4,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "electrical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 4,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "mechanical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 4,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "fluid": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 4,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "thermodynamics": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 4,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "multi-disciplinary": {
+      "structural": 0,
+      "civil": 1,
+      "electrical": 1,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 4,
+      "unknown": 0
+    },
+    "unknown": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 6
+    }
+  },
+  "confidence_diagnostics": {
+    "mean_confidence_correct_primary": 0.5125,
+    "mean_confidence_incorrect_primary": 0.3,
+    "correct_case_count": 32,
+    "incorrect_case_count": 4,
+    "interpretation": "Heuristic scores, not calibrated probabilities."
+  },
+  "errors": [
+    {
+      "id": "H_STR02",
+      "category": "single",
+      "instruction": "Check whether a slender steel strut will fail by Euler instability.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_STR04",
+      "category": "single",
+      "instruction": "Calculate the amount of reinforcing bar needed in a reinforced concrete retaining wall.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_MUL03",
+      "category": "multi",
+      "instruction": "Select an electrical inverter and design the steel support structure for the photovoltaic installation.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical",
+        "structural"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "photovoltaic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_MUL05",
+      "category": "multi",
+      "instruction": "Size a stormwater culvert and calculate the velocity and pressure of water flowing through it.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "stormwater"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_MUL06",
+      "category": "multi",
+      "instruction": "Determine the electrical supply requirements for a motor-driven refrigeration plant and evaluate its energy efficiency.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "mechanical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical"
+        ],
+        "mechanical": [
+          "refrigeration"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    }
+  ],
+  "predictions": [
+    {
+      "id": "H_STR01",
+      "category": "single",
+      "instruction": "Estimate the midspan deflection of a simply supported girder under a uniformly distributed load.",
+      "expected_primary": "structural",
+      "predicted_primary": "structural",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [
+        "structural"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "structural": [
+          "girder",
+          "midspan deflection",
+          "simply supported"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_STR02",
+      "category": "single",
+      "instruction": "Check whether a slender steel strut will fail by Euler instability.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_STR03",
+      "category": "single",
+      "instruction": "Assess the tensile resistance of a welded gusset plate joining two steel members.",
+      "expected_primary": "structural",
+      "predicted_primary": "structural",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [
+        "structural"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "structural": [
+          "welded gusset plate"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_STR04",
+      "category": "single",
+      "instruction": "Calculate the amount of reinforcing bar needed in a reinforced concrete retaining wall.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_CIV01",
+      "category": "single",
+      "instruction": "Estimate cut-and-fill volumes for a proposed highway alignment.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "civil": [
+          "cut and fill",
+          "highway alignment"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_CIV02",
+      "category": "single",
+      "instruction": "Determine the required dimensions of a culvert carrying runoff beneath a road.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "road"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_CIV03",
+      "category": "single",
+      "instruction": "Assess the stability of an embankment constructed from compacted earth.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "civil": [
+          "compacted earth",
+          "embankment"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_CIV04",
+      "category": "single",
+      "instruction": "Prepare a contour-based terrain model for a proposed building development.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "contour based terrain model"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_ELE01",
+      "category": "single",
+      "instruction": "Determine the impedance of a three-phase supply circuit.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "circuit",
+          "three phase"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_ELE02",
+      "category": "single",
+      "instruction": "Calculate the prospective short-circuit current at a switchboard.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "circuit",
+          "current"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_ELE03",
+      "category": "single",
+      "instruction": "Choose an inverter rating for a grid-connected photovoltaic array.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "electrical": [
+          "photovoltaic"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_ELE04",
+      "category": "single",
+      "instruction": "Calculate the conductor cross-sectional area required for a long power cable.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "conductor cross sectional area",
+          "power cable"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MEC01",
+      "category": "single",
+      "instruction": "Determine the torque transmitted by a rotating shaft at a specified speed.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "rotating shaft"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MEC02",
+      "category": "single",
+      "instruction": "Select rolling-element bearings for a high-speed industrial machine.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "rolling element bearings"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MEC03",
+      "category": "single",
+      "instruction": "Specify a compressor for a compressed-air production plant.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "mechanical": [
+          "compressed air",
+          "compressor"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MEC04",
+      "category": "single",
+      "instruction": "Evaluate the gear ratio and transmitted forces in an industrial gearbox.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "mechanical": [
+          "gear ratio",
+          "industrial gearbox"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_FLU01",
+      "category": "single",
+      "instruction": "Use the Darcy-Weisbach relationship to estimate frictional resistance in a water conduit.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "fluid": [
+          "darcy weisbach",
+          "frictional resistance"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_FLU02",
+      "category": "single",
+      "instruction": "Determine the discharge through an orifice in the side of a reservoir.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "orifice"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_FLU03",
+      "category": "single",
+      "instruction": "Calculate the pressure difference measured by a Venturi meter.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "venturi meter"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_FLU04",
+      "category": "single",
+      "instruction": "Estimate the energy dissipated by bends and valves in a flowing pipeline.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "fluid": [
+          "bends and valves",
+          "pipeline"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_THM01",
+      "category": "single",
+      "instruction": "Determine the entropy change of a gas undergoing an isothermal expansion.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "thermodynamics": [
+          "entropy",
+          "isothermal expansion"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_THM02",
+      "category": "single",
+      "instruction": "Calculate the maximum theoretical efficiency of a reversible heat engine operating between two reservoirs.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "reversible heat engine"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_THM03",
+      "category": "single",
+      "instruction": "Estimate the rate of energy passing through an insulated composite partition.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "insulated composite partition"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_THM04",
+      "category": "single",
+      "instruction": "Determine the change in specific internal energy during a constant-volume process.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "thermodynamics": [
+          "constant volume process",
+          "internal energy"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MUL01",
+      "category": "multi",
+      "instruction": "Size a centrifugal pump and determine the frictional resistance of its discharge pipeline.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "confidence": 0.85,
+      "matched_keywords": {
+        "mechanical": [
+          "pump"
+        ],
+        "fluid": [
+          "discharge pipeline",
+          "frictional resistance",
+          "pipeline"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MUL02",
+      "category": "multi",
+      "instruction": "Design a reinforced concrete retaining structure and evaluate the stability of the surrounding embankment.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil",
+        "structural"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "structural": [
+          "retaining structure"
+        ],
+        "civil": [
+          "embankment"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MUL03",
+      "category": "multi",
+      "instruction": "Select an electrical inverter and design the steel support structure for the photovoltaic installation.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical",
+        "structural"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "photovoltaic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_MUL04",
+      "category": "multi",
+      "instruction": "Specify an industrial compressor and calculate the thermodynamic work required for gas compression.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "mechanical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "mechanical",
+        "thermodynamics"
+      ],
+      "confidence": 0.85,
+      "matched_keywords": {
+        "mechanical": [
+          "compressor"
+        ],
+        "thermodynamics": [
+          "gas compression",
+          "thermodynamic",
+          "thermodynamic work"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_MUL05",
+      "category": "multi",
+      "instruction": "Size a stormwater culvert and calculate the velocity and pressure of water flowing through it.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "stormwater"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_MUL06",
+      "category": "multi",
+      "instruction": "Determine the electrical supply requirements for a motor-driven refrigeration plant and evaluate its energy efficiency.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "mechanical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical"
+        ],
+        "mechanical": [
+          "refrigeration"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    },
+    {
+      "id": "H_UNK01",
+      "category": "unknown",
+      "instruction": "Prepare a five-year customer retention strategy for a retail business.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_UNK02",
+      "category": "unknown",
+      "instruction": "Analyze employee turnover and recommend improvements to the recruitment process.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_UNK03",
+      "category": "unknown",
+      "instruction": "Calculate the statistical relationship between household income and education levels.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_UNK04",
+      "category": "unknown",
+      "instruction": "Develop a public awareness campaign to improve community participation in recycling.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_UNK05",
+      "category": "unknown",
+      "instruction": "Prepare a financial forecast and cash-flow statement for a small enterprise.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "H_UNK06",
+      "category": "unknown",
+      "instruction": "Calculate the average waiting time for customers at a hospital reception desk.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    }
+  ]
+}

@@ -1,0 +1,320 @@
+[
+  {
+    "id": "CH_STR01",
+    "category": "single",
+    "instruction": "Check lateral-torsional buckling of an unbraced steel I-section.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "CH_STR02",
+    "category": "single",
+    "instruction": "Determine the shear capacity of a reinforced concrete beam.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "CH_STR03",
+    "category": "single",
+    "instruction": "Calculate bending stress in a cantilever steel beam.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "CH_STR04",
+    "category": "single",
+    "instruction": "Design a roof truss subjected to wind uplift.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "CH_CIV01",
+    "category": "single",
+    "instruction": "Estimate pavement thickness for a rural access road.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "CH_CIV02",
+    "category": "single",
+    "instruction": "Calculate earthwork quantities for a cut-and-fill operation.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "CH_CIV03",
+    "category": "single",
+    "instruction": "Assess consolidation settlement beneath a shallow site formation.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "CH_CIV04",
+    "category": "single",
+    "instruction": "Prepare a grading plan for a sloping construction site.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "CH_ELE01",
+    "category": "single",
+    "instruction": "Calculate voltage drop along a long distribution feeder.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "CH_ELE02",
+    "category": "single",
+    "instruction": "Select a transformer for an industrial distribution installation.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "CH_ELE03",
+    "category": "single",
+    "instruction": "Determine current and impedance in a balanced three-phase circuit.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "CH_ELE04",
+    "category": "single",
+    "instruction": "Choose a protection relay for an electrical switchboard.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "CH_MEC01",
+    "category": "single",
+    "instruction": "Determine the torque transmitted by a rotating drive shaft.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "CH_MEC02",
+    "category": "single",
+    "instruction": "Calculate the cooling capacity required by an HVAC installation.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "CH_MEC03",
+    "category": "single",
+    "instruction": "Select a chiller for a commercial building.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "CH_MEC04",
+    "category": "single",
+    "instruction": "Evaluate fuel combustion in an industrial furnace.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "CH_FLU01",
+    "category": "single",
+    "instruction": "Determine the Reynolds number for oil moving through a conduit.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "CH_FLU02",
+    "category": "single",
+    "instruction": "Apply Bernoulli's equation between two sections of a flowing liquid.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "CH_FLU03",
+    "category": "single",
+    "instruction": "Estimate frictional head loss using the Darcy-Weisbach equation.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "CH_FLU04",
+    "category": "single",
+    "instruction": "Calculate hydrostatic pressure at the base of a storage tank.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "CH_THM01",
+    "category": "single",
+    "instruction": "Calculate sensible heat transferred while a metal block warms.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "CH_THM02",
+    "category": "single",
+    "instruction": "Determine thermal resistance across a layered wall.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "CH_THM03",
+    "category": "single",
+    "instruction": "Evaluate thermal conduction through an insulated panel.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "CH_THM04",
+    "category": "single",
+    "instruction": "Apply a first-law energy balance to a closed system.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "CH_MUL01",
+    "category": "multi",
+    "instruction": "Select a centrifugal pump and calculate Darcy-Weisbach losses in its delivery line.",
+    "expected_domains": [
+      "mechanical",
+      "fluid"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_MUL02",
+    "category": "multi",
+    "instruction": "Design a stormwater culvert and determine water velocity and pressure through it.",
+    "expected_domains": [
+      "civil",
+      "fluid"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_MUL03",
+    "category": "multi",
+    "instruction": "Specify an electrical supply circuit for a motor-driven industrial pump.",
+    "expected_domains": [
+      "electrical",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_MUL04",
+    "category": "multi",
+    "instruction": "Design a reinforced concrete foundation and assess soil bearing capacity.",
+    "expected_domains": [
+      "structural",
+      "civil"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_MUL05",
+    "category": "multi",
+    "instruction": "Analyze a vapor-compression refrigeration cycle and size its heat exchanger.",
+    "expected_domains": [
+      "mechanical",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_MUL06",
+    "category": "multi",
+    "instruction": "Select a solar inverter and calculate heat transfer through its thermal enclosure.",
+    "expected_domains": [
+      "electrical",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "CH_UNK01",
+    "category": "unknown",
+    "instruction": "Estimate the power needed to expand a customer loyalty programme.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "CH_UNK02",
+    "category": "unknown",
+    "instruction": "Review current trends in employee engagement and retention.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "CH_UNK03",
+    "category": "unknown",
+    "instruction": "Prepare a survey of customer satisfaction with hotel services.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "CH_UNK04",
+    "category": "unknown",
+    "instruction": "Analyze pressure in public debate about energy policy.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "CH_UNK05",
+    "category": "unknown",
+    "instruction": "Develop a strategic roadmap for improving business performance.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "CH_UNK06",
+    "category": "unknown",
+    "instruction": "Assess the resistance of customers to a proposed pricing change.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  }
+]
