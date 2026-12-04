@@ -70,6 +70,9 @@ DOMAIN_KEYWORDS = {
         "rotating shaft", "rolling element bearing",
         "compressed air", "industrial gearbox", "gear ratio",
         "rolling element bearings",
+        "drive shaft", "transmission shaft",
+        "shaft coupling", "flexible shaft coupling",
+        "splined shaft", "parallel key", "shaft keyway",
     },
     "fluid": {
         "fluid mechanics", "fluid properties",

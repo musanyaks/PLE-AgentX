@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/badge/Verification-Independent-success" alt="Independent Verification">
   </a>
   <a href="#testing-and-validation">
-    <img src="https://img.shields.io/badge/Tests-816%20Passing-brightgreen" alt="816 Passing Tests">
+    <img src="https://img.shields.io/badge/Tests-824%20Passing-brightgreen" alt="824 Passing Tests">
   </a>
   <a href="#development-status">
     <img src="https://img.shields.io/badge/Status-Active%20Development-yellow" alt="Active Development">
@@ -534,7 +534,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid independent verification | Implemented |
 | Pipe-network analysis and flow-distribution solving | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 780 passing |
+| Automated regression tests | 824 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 

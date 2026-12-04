@@ -275,5 +275,69 @@ class EngineeringVocabularyContextRegressionTests(unittest.TestCase):
                 )
 
 
+class MechanicalTransmissionVocabularyTests(unittest.TestCase):
+
+    def assert_domain(self, instruction, expected):
+        result = classify_task(instruction)
+        self.assertIn(
+            expected,
+            result.domains,
+            msg=f"{instruction!r} produced {result.domains!r}",
+        )
+
+    def assert_unknown(self, instruction):
+        result = classify_task(instruction)
+        self.assertEqual(
+            result.primary_domain,
+            "unknown",
+            msg=f"{instruction!r} produced {result.domains!r}",
+        )
+
+    def test_drive_shaft_is_mechanical(self):
+        self.assert_domain(
+            "Determine the torque transmitted by a rotating drive shaft.",
+            "mechanical",
+        )
+
+    def test_transmission_shaft_is_mechanical(self):
+        self.assert_domain(
+            "Calculate torsional stress in a transmission shaft.",
+            "mechanical",
+        )
+
+    def test_shaft_coupling_is_mechanical(self):
+        self.assert_domain(
+            "Select a flexible shaft coupling for a motor drive.",
+            "mechanical",
+        )
+
+    def test_splined_shaft_is_mechanical(self):
+        self.assert_domain(
+            "Evaluate torque capacity of a splined drive shaft.",
+            "mechanical",
+        )
+
+    def test_parallel_key_is_mechanical(self):
+        self.assert_domain(
+            "Select a parallel key for transmitting torque between a shaft and gear.",
+            "mechanical",
+        )
+
+    def test_shaft_keyway_is_mechanical(self):
+        self.assert_domain(
+            "Check the dimensions of a shaft keyway for a torque-transmitting connection.",
+            "mechanical",
+        )
+
+    def test_generic_drive_phrase_is_not_mechanical(self):
+        self.assert_unknown(
+            "Develop a community drive to improve public participation."
+        )
+
+    def test_generic_key_phrase_is_not_mechanical(self):
+        self.assert_unknown(
+            "Identify the key factors affecting business performance."
+        )
+
 if __name__ == "__main__":
     unittest.main()

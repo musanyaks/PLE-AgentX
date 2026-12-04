@@ -19,6 +19,8 @@ The classifier is keyword-based and requires no model inference.
 - `current-exposed-validation-report.json`: latest exposed validation evaluation.
 - `frozen-challenge-cases.json`: 36-case one-time challenge set created after the candidate was frozen.
 - `frozen-challenge-report.json`: one-time evaluation report for the frozen candidate.
+- `mechanical-transmission-development-report.json`: 4 December 2026 development evaluation after adding mechanical transmission vocabulary.
+- `mechanical-transmission-exposed-validation-report.json`: matching exposed-validation evaluation for that cycle.
 - `vocabulary-matrix.md`: vocabulary specification and capability boundaries.
 - `final-*`, `post-vocabulary-*`, `updated-baseline.json` and
   `holdout-report.json`: historical evaluation snapshots described below.
@@ -72,8 +74,15 @@ Frozen challenge evaluation (36 hand-authored cases; evaluated once after the ca
 - Single-domain cases: 23/24 correct.
 - Unknown cases: 6/6 correct.
 - Mechanical recall: 0.8571; precision: 1.0000.
-- The sole error was `CH_MEC01`: a task referring to a `rotating drive shaft` was classified as unknown. The current vocabulary recognizes `rotating shaft` but not `drive shaft`.
+- The sole error was `CH_MEC01`: a task referring to a `rotating drive shaft` was classified as unknown by the frozen candidate. This limitation was addressed in a later mechanical-transmission vocabulary cycle; the frozen challenge result and its files remain unchanged.
 - The classifier SHA-256 was checked before and after evaluation and remained `a2b6ff46fd57281f1067fdd4625f4b9ac9fcaee8ca11a3e3eb6910a3134ecf1a`.
+
+### Mechanical transmission vocabulary cycle (4 December 2026)
+
+- Development: 72/72 primary and exact domain-set matches (100%).
+- Exposed validation: 36/36 primary matches (100%); 35/36 exact domain-set matches (97.22%).
+- The remaining exposed-validation multi-label omission is `H_MUL06`, which lacks the thermodynamics label; its primary classification remains correct.
+- These datasets were already used during development and are regression evidence, not independent validation. The frozen challenge was not rerun.
 
 The development and exposed validation sets were inspected during classifier development. The frozen challenge set was evaluated once after the candidate was frozen; its result was not used to tune that candidate. All three sets are hand-authored, and this process does not establish independent external validation or generalization to unseen competition tasks.
 
