@@ -1,0 +1,320 @@
+[
+  {
+    "id": "RV_STR01",
+    "category": "single",
+    "instruction": "Verify the bending resistance of a composite steel-concrete floor beam.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "RV_STR02",
+    "category": "single",
+    "instruction": "Determine the buckling resistance of a compression member in a portal frame.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "RV_STR03",
+    "category": "single",
+    "instruction": "Calculate the reinforcement required around an opening in a concrete slab.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "RV_CIV01",
+    "category": "single",
+    "instruction": "Determine the earthwork quantities between two proposed road formation levels.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "RV_CIV02",
+    "category": "single",
+    "instruction": "Assess the bearing suitability of a granular foundation layer for a rural road.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "RV_CIV03",
+    "category": "single",
+    "instruction": "Calculate the design storage capacity of a municipal stormwater pond.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "RV_ELE01",
+    "category": "single",
+    "instruction": "Determine the voltage regulation of a distribution transformer under changing demand.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "RV_ELE02",
+    "category": "single",
+    "instruction": "Select a circuit breaker rating for a motor feeder using its fault level.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "RV_ELE03",
+    "category": "single",
+    "instruction": "Calculate the reactive power demand of an industrial installation from measured power factor.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "RV_MEC01",
+    "category": "single",
+    "instruction": "Determine the stress concentration around a keyseat in a rotating machine shaft.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "RV_MEC02",
+    "category": "single",
+    "instruction": "Estimate the power required to drive a screw conveyor at its specified throughput.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "RV_MEC03",
+    "category": "single",
+    "instruction": "Select a suitable coupling for a misaligned industrial drive train.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "RV_FLU01",
+    "category": "single",
+    "instruction": "Determine the energy grade line along a pressurized water main.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "RV_FLU02",
+    "category": "single",
+    "instruction": "Calculate the force exerted by a flowing water jet on a stationary curved vane.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "RV_FLU03",
+    "category": "single",
+    "instruction": "Estimate the discharge capacity of a rectangular measuring flume.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "RV_THM01",
+    "category": "single",
+    "instruction": "Calculate the thermal efficiency of an ideal Brayton power cycle.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "RV_THM02",
+    "category": "single",
+    "instruction": "Determine the quality of wet steam from its pressure and specific enthalpy.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "RV_THM03",
+    "category": "single",
+    "instruction": "Evaluate the entropy generation in a heat exchanger operating between two fluid streams.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "RV_MUL01",
+    "category": "multi",
+    "instruction": "Design a bridge approach embankment and verify the structural capacity of its abutment.",
+    "expected_domains": [
+      "civil",
+      "structural"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_MUL02",
+    "category": "multi",
+    "instruction": "Specify a variable-speed motor drive and calculate the torque required by its driven machine.",
+    "expected_domains": [
+      "electrical",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_MUL03",
+    "category": "multi",
+    "instruction": "Determine the duty point of a centrifugal pump and assess the power required at its shaft.",
+    "expected_domains": [
+      "fluid",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_MUL04",
+    "category": "multi",
+    "instruction": "Calculate the electrical input and heat rejection of an electrically driven heat pump.",
+    "expected_domains": [
+      "electrical",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_MUL05",
+    "category": "multi",
+    "instruction": "Determine the hydrostatic loading on a water-retaining wall and check its structural resistance.",
+    "expected_domains": [
+      "fluid",
+      "structural"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_MUL06",
+    "category": "multi",
+    "instruction": "Design a roadside drainage channel and verify its capacity for the selected design storm.",
+    "expected_domains": [
+      "civil",
+      "fluid"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "RV_CTX01",
+    "category": "contextual",
+    "instruction": "Check the load-carrying capacity of a lattice tower under combined wind and self-weight.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "RV_CTX02",
+    "category": "contextual",
+    "instruction": "Determine the cut and fill quantities needed to achieve the proposed site formation.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "RV_CTX03",
+    "category": "contextual",
+    "instruction": "Assess voltage imbalance across the phases of an industrial supply.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "RV_CTX04",
+    "category": "contextual",
+    "instruction": "Calculate the dynamic balancing correction required for a rotating rotor.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "RV_CTX05",
+    "category": "contextual",
+    "instruction": "Determine the water surface profile upstream of a broad-crested weir.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "RV_CTX06",
+    "category": "contextual",
+    "instruction": "Calculate the change in availability of a closed system during heating.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "RV_UNK01",
+    "category": "unknown",
+    "instruction": "Compare the profitability of three retail outlets using their annual accounts.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "RV_UNK02",
+    "category": "unknown",
+    "instruction": "Analyze the relationship between rainfall patterns and household food expenditure.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "RV_UNK03",
+    "category": "unknown",
+    "instruction": "Write a policy brief on the effects of digital learning in secondary schools.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "RV_UNK04",
+    "category": "unknown",
+    "instruction": "Classify customer feedback into positive, neutral, and negative sentiment.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "RV_UNK05",
+    "category": "unknown",
+    "instruction": "Estimate the demand for rental housing in a growing town.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "RV_UNK06",
+    "category": "unknown",
+    "instruction": "Study the effect of different teaching methods on student attendance.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  }
+]

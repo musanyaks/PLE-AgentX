@@ -1,0 +1,27 @@
+{
+  "dataset": "robustness-cycle-development-cases.json",
+  "cases": 72,
+  "category_counts": {
+    "single": 36,
+    "multi": 12,
+    "contextual": 12,
+    "unknown": 12
+  },
+  "primary_label_counts": {
+    "structural": 8,
+    "civil": 8,
+    "electrical": 8,
+    "mechanical": 8,
+    "fluid": 8,
+    "thermodynamics": 8,
+    "multi-disciplinary": 12,
+    "unknown": 12
+  },
+  "sha256": "a99598b7d6cb11683cef84d3aca6d195bc73cac1ea8a66d3d010c697808d3a3e",
+  "status": "frozen-before-first-classifier-evaluation",
+  "notes": [
+    "Hand-authored development dataset.",
+    "May be used for classifier iteration.",
+    "Keep the separate validation dataset untouched until candidate freeze."
+  ]
+}

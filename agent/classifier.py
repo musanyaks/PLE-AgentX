@@ -60,12 +60,12 @@ DOMAIN_KEYWORDS = {
     },
     "mechanical": {
         "mechanical", "hvac", "cooling capacity",
-        "cooling system", "cooling load", "chiller",
-        "heat rejection", "heat exchanger", "ventilation",
+        "cooling load", "chiller",
+        "heat rejection", "ventilation",
         "piping", "centrifugal pump", "industrial pump",
         "pump sizing", "pump selection", "pump system",
         "design a pump",
-        "refrigeration", "ductwork", "mep routing",
+        "ductwork", "mep routing",
         "pressure drop", "combustion", "compressor",
         "rotating shaft", "rolling element bearing",
         "compressed air", "industrial gearbox", "gear ratio",
@@ -109,6 +109,100 @@ DOMAIN_KEYWORDS = {
         "gas compression",
     },
 }
+
+DOMAIN_KEYWORDS["structural"].update({
+    "rooftop support frame",
+})
+
+DOMAIN_KEYWORDS["civil"].update({
+    "infiltration capacity",
+    "signalized intersection",
+    "traffic capacity",
+})
+
+DOMAIN_KEYWORDS["electrical"].update({
+    "electric motor",
+})
+
+DOMAIN_KEYWORDS["mechanical"].update({
+    "flywheel",
+    "journal bearing",
+    "lubricant film",
+})
+
+DOMAIN_KEYWORDS["fluid"].update({
+    "outlet channel",
+})
+
+DOMAIN_KEYWORDS["thermodynamics"].update({
+    "compressing a gas",
+    "energy rejected by a condenser",
+})
+
+
+# Targeted vocabulary expansion from the robustness-cycle development set.
+# Keep phrases specific enough to limit accidental matches in non-engineering text.
+DOMAIN_KEYWORDS["structural"].update({
+    "post tensioned", "post tensioned floor plate",
+    "prestressed concrete member", "prestressed member",
+    "anchorage zone", "section modulus", "braced frame",
+    "machine frame", "overpass pier", "retaining facing",
+    "lattice tower", "flood barrier", "cantilever support",
+    "concrete pier", "pin connected roof lattice",
+    "welded support detail", "steel mast",
+})
+
+DOMAIN_KEYWORDS["civil"].update({
+    "borrow material", "road formation", "road formation levels",
+    "surveyed spot heights", "spot heights", "terrain surface",
+    "rural access route", "detention basin", "detention facility",
+    "construction platform", "aggregate blend", "pavement base",
+    "road subgrade", "site formation", "earthwork quantities",
+    "cut and fill quantities", "roadside drainage",
+})
+
+DOMAIN_KEYWORDS["electrical"].update({
+    "protective device coordination", "protective devices",
+    "radial distribution circuit", "capacitor bank",
+    "displacement factor", "short circuit level",
+    "distribution board", "power quality", "harmonic distortion",
+    "nonlinear loads", "touch potential", "earth fault",
+    "road lighting", "variable speed motor drive",
+    "feeder conductor", "conductor cross section",
+})
+
+DOMAIN_KEYWORDS["mechanical"].update({
+    "rotating spindle", "machine impeller",
+    "belt driven transmission", "rolling bearing",
+    "dynamic balancing", "balancing correction",
+    "rotating rotor", "driven machine", "reciprocating unit",
+    "pump impeller", "machine duty", "gear tooth forces",
+    "machine casing", "screw conveyor", "drive train",
+    "refrigeration plant", "motor driven refrigeration plant",
+})
+
+DOMAIN_KEYWORDS["fluid"].update({
+    "buoyant force", "jet reaction", "converging nozzle",
+    "sharp edged opening", "submerged curved gate",
+    "critical depth", "open channel", "broad crested weir",
+    "water surface profile", "liquid circuit",
+    "liquid flowing", "outlet channel discharge",
+    "measuring flume", "curved vane", "floating pontoon",
+    "submerged body", "water jet",
+})
+
+DOMAIN_KEYWORDS["thermodynamics"].update({
+    "refrigeration", "coefficient of performance",
+    "exergy", "exergy destruction", "throttling process",
+    "brayton cycle", "wet steam", "entropy generation",
+    "heat exchanger", "transformer cooling",
+    "temperature rise caused by compression",
+    "heat pump", "condenser heat rejection",
+    "cooling system must remove",
+    "change in availability", "constant pressure heating",
+    "pure substance", "steam expansion",
+})
+
 
 
 def _normalize(text: str) -> str:

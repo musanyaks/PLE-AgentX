@@ -1,0 +1,2250 @@
+{
+  "summary": {
+    "total_cases": 72,
+    "primary_correct": 20,
+    "primary_accuracy": 0.2778,
+    "exact_domain_set_correct": 19,
+    "exact_domain_set_accuracy": 0.2639
+  },
+  "category_metrics": {
+    "contextual": {
+      "cases": 12,
+      "primary_correct": 1,
+      "primary_accuracy": 0.0833
+    },
+    "multi": {
+      "cases": 12,
+      "primary_correct": 1,
+      "primary_accuracy": 0.0833
+    },
+    "single": {
+      "cases": 36,
+      "primary_correct": 6,
+      "primary_accuracy": 0.1667
+    },
+    "unknown": {
+      "cases": 12,
+      "primary_correct": 12,
+      "primary_accuracy": 1.0
+    }
+  },
+  "domain_metrics": {
+    "structural": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 13,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "civil": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 6,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667
+    },
+    "electrical": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 9,
+      "precision": 1.0,
+      "recall": 0.25,
+      "f1": 0.4
+    },
+    "mechanical": {
+      "tp": 2,
+      "fp": 2,
+      "fn": 10,
+      "precision": 0.5,
+      "recall": 0.1667,
+      "f1": 0.25
+    },
+    "fluid": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 9,
+      "precision": 1.0,
+      "recall": 0.25,
+      "f1": 0.4
+    },
+    "thermodynamics": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 8,
+      "precision": 1.0,
+      "recall": 0.2727,
+      "f1": 0.4286
+    },
+    "micro_average": {
+      "tp": 17,
+      "fp": 2,
+      "fn": 55,
+      "precision": 0.8947,
+      "recall": 0.2361,
+      "f1": 0.3736
+    },
+    "macro_average": {
+      "precision": 0.75,
+      "recall": 0.2399,
+      "f1": 0.3575
+    }
+  },
+  "primary_confusion_matrix": {
+    "structural": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 8
+    },
+    "civil": {
+      "structural": 0,
+      "civil": 2,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 6
+    },
+    "electrical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 1,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 7
+    },
+    "mechanical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 8
+    },
+    "fluid": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 2,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 6
+    },
+    "thermodynamics": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 1,
+      "fluid": 0,
+      "thermodynamics": 2,
+      "multi-disciplinary": 0,
+      "unknown": 5
+    },
+    "multi-disciplinary": {
+      "structural": 0,
+      "civil": 4,
+      "electrical": 1,
+      "mechanical": 2,
+      "fluid": 1,
+      "thermodynamics": 1,
+      "multi-disciplinary": 1,
+      "unknown": 2
+    },
+    "unknown": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 12
+    }
+  },
+  "confidence_diagnostics": {
+    "mean_confidence_correct_primary": 0.23,
+    "mean_confidence_incorrect_primary": 0.1096,
+    "correct_case_count": 20,
+    "incorrect_case_count": 52,
+    "interpretation": "Heuristic scores, not calibrated probabilities."
+  },
+  "errors": [
+    {
+      "id": "RD_STR01",
+      "category": "single",
+      "instruction": "Check whether a post-tensioned floor plate satisfies its service stress limits.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR02",
+      "category": "single",
+      "instruction": "Determine the force distribution in a pin-connected roof lattice.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR03",
+      "category": "single",
+      "instruction": "Assess the combined bending and compression capacity of a concrete pier.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR04",
+      "category": "single",
+      "instruction": "Size the anchorage zone for a heavily loaded prestressed member.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR05",
+      "category": "single",
+      "instruction": "Estimate the fatigue life of a welded support detail under repeated loading.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR06",
+      "category": "single",
+      "instruction": "Verify the stability of a slender steel mast subjected to lateral actions.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV02",
+      "category": "single",
+      "instruction": "Set out a rural access route from a series of surveyed control points.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV03",
+      "category": "single",
+      "instruction": "Estimate the quantity of borrow material needed to raise a construction platform.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV05",
+      "category": "single",
+      "instruction": "Prepare a terrain surface from spot heights collected during a field survey.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV06",
+      "category": "single",
+      "instruction": "Calculate the storage volume required for a roadside detention basin.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE01",
+      "category": "single",
+      "instruction": "Select the conductor cross-section for a long industrial feeder using its allowable voltage loss.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE02",
+      "category": "single",
+      "instruction": "Coordinate protective device settings along a radial distribution circuit.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE03",
+      "category": "single",
+      "instruction": "Determine the capacitor bank rating needed to correct an installation's displacement factor.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE04",
+      "category": "single",
+      "instruction": "Estimate the prospective short-circuit level at a factory distribution board.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE05",
+      "category": "single",
+      "instruction": "Assess the power quality impact of nonlinear loads connected to a common bus.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC01",
+      "category": "single",
+      "instruction": "Estimate the service life of a rotating spindle subjected to cyclic bending.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC02",
+      "category": "single",
+      "instruction": "Determine the geometry of an impeller for a specified machine duty.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC03",
+      "category": "single",
+      "instruction": "Calculate the power dissipated by a belt-driven transmission under operating load.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC04",
+      "category": "single",
+      "instruction": "Select a rolling bearing arrangement for a high-speed rotating assembly.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC05",
+      "category": "single",
+      "instruction": "Assess the thermal expansion allowance required in a machine casing.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC06",
+      "category": "single",
+      "instruction": "Determine the gear tooth forces in a two-stage speed reducer.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU01",
+      "category": "single",
+      "instruction": "Calculate the buoyant force acting on a submerged floating pontoon.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU02",
+      "category": "single",
+      "instruction": "Determine the jet reaction force produced by a converging nozzle.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU04",
+      "category": "single",
+      "instruction": "Estimate the discharge through a sharp-edged opening under a known head.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU05",
+      "category": "single",
+      "instruction": "Determine the pressure distribution along a submerged curved gate.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU06",
+      "category": "single",
+      "instruction": "Calculate the critical depth for a given open-channel discharge.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM01",
+      "category": "single",
+      "instruction": "Determine the coefficient of performance of a refrigeration unit from its heat duties.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "refrigeration"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM02",
+      "category": "single",
+      "instruction": "Quantify the exergy destroyed during a throttling process.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM05",
+      "category": "single",
+      "instruction": "Evaluate the energy rejected by a condenser during steady operation.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM06",
+      "category": "single",
+      "instruction": "Calculate the ideal work requirement for compressing a gas between two specified states.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL01",
+      "category": "multi",
+      "instruction": "Design a highway overpass pier and assess the settlement of its supporting ground.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "settlement"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL02",
+      "category": "multi",
+      "instruction": "Assess vibration-induced fatigue in a machine frame supporting a reciprocating unit.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical",
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL03",
+      "category": "multi",
+      "instruction": "Design a rooftop support frame for photovoltaic modules and check the electrical loading of its supply conductors.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical",
+        "structural"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "photovoltaic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL04",
+      "category": "multi",
+      "instruction": "Lay out a stormwater detention facility and calculate the outlet channel's discharge capacity.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "stormwater"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL05",
+      "category": "multi",
+      "instruction": "Design a reinforced earth approach embankment and verify the stability of its retaining facing.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "embankment"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL06",
+      "category": "multi",
+      "instruction": "Plan a road lighting installation and determine the excavation quantities for its cable trenches.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "electrical"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "civil": [
+          "excavation",
+          "road"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL07",
+      "category": "multi",
+      "instruction": "Select a pump impeller and calculate the operating point of the connected liquid circuit.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL08",
+      "category": "multi",
+      "instruction": "Evaluate a gas compressor's shaft power and the temperature rise caused by compression.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "compressor"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL09",
+      "category": "multi",
+      "instruction": "Select an electric motor for a conveyor drive and determine its mechanical duty under variable loading.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "mechanical"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL10",
+      "category": "multi",
+      "instruction": "Determine the heat transfer and pressure change in a liquid flowing through a heated channel.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "fluid",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "heat transfer"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL11",
+      "category": "multi",
+      "instruction": "Evaluate electrical losses in a power transformer and calculate the heat that its cooling system must remove.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "transformer"
+        ],
+        "mechanical": [
+          "cooling system"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL12",
+      "category": "multi",
+      "instruction": "Check the loading on a flood barrier and determine the hydrostatic forces acting on its supporting structure.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid",
+        "structural"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "hydrostatic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX01",
+      "category": "contextual",
+      "instruction": "Determine the section modulus needed for a cantilevered sign support under wind action.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX02",
+      "category": "contextual",
+      "instruction": "Check the load path through a braced frame with eccentric beam connections.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX03",
+      "category": "contextual",
+      "instruction": "Calculate the traffic capacity of a signalized intersection during the design peak hour.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX04",
+      "category": "contextual",
+      "instruction": "Estimate the infiltration capacity of a landscaped drainage feature from field test results.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX05",
+      "category": "contextual",
+      "instruction": "Determine the harmonic distortion at a distribution point supplying variable-speed drives.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX06",
+      "category": "contextual",
+      "instruction": "Calculate the touch potential around an equipment enclosure during an earth fault.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX07",
+      "category": "contextual",
+      "instruction": "Estimate the torque required to accelerate a flywheel to its operating speed.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX08",
+      "category": "contextual",
+      "instruction": "Determine the lubricant film requirements for a heavily loaded journal bearing.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX10",
+      "category": "contextual",
+      "instruction": "Determine the drag force on a submerged body moving through still water.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX11",
+      "category": "contextual",
+      "instruction": "Evaluate the change in availability when steam expands through an insulated device.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX12",
+      "category": "contextual",
+      "instruction": "Determine the equilibrium state of a pure substance after a constant-pressure heating process.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    }
+  ],
+  "predictions": [
+    {
+      "id": "RD_STR01",
+      "category": "single",
+      "instruction": "Check whether a post-tensioned floor plate satisfies its service stress limits.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR02",
+      "category": "single",
+      "instruction": "Determine the force distribution in a pin-connected roof lattice.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR03",
+      "category": "single",
+      "instruction": "Assess the combined bending and compression capacity of a concrete pier.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR04",
+      "category": "single",
+      "instruction": "Size the anchorage zone for a heavily loaded prestressed member.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR05",
+      "category": "single",
+      "instruction": "Estimate the fatigue life of a welded support detail under repeated loading.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_STR06",
+      "category": "single",
+      "instruction": "Verify the stability of a slender steel mast subjected to lateral actions.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV01",
+      "category": "single",
+      "instruction": "Determine the optimum aggregate blend for a pavement base course.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "pavement"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_CIV02",
+      "category": "single",
+      "instruction": "Set out a rural access route from a series of surveyed control points.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV03",
+      "category": "single",
+      "instruction": "Estimate the quantity of borrow material needed to raise a construction platform.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV04",
+      "category": "single",
+      "instruction": "Assess whether a compacted road subgrade can support the specified axle loading.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "road"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_CIV05",
+      "category": "single",
+      "instruction": "Prepare a terrain surface from spot heights collected during a field survey.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CIV06",
+      "category": "single",
+      "instruction": "Calculate the storage volume required for a roadside detention basin.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE01",
+      "category": "single",
+      "instruction": "Select the conductor cross-section for a long industrial feeder using its allowable voltage loss.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE02",
+      "category": "single",
+      "instruction": "Coordinate protective device settings along a radial distribution circuit.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE03",
+      "category": "single",
+      "instruction": "Determine the capacitor bank rating needed to correct an installation's displacement factor.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE04",
+      "category": "single",
+      "instruction": "Estimate the prospective short-circuit level at a factory distribution board.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE05",
+      "category": "single",
+      "instruction": "Assess the power quality impact of nonlinear loads connected to a common bus.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_ELE06",
+      "category": "single",
+      "instruction": "Choose an appropriate earthing arrangement for a low-voltage installation.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "electrical": [
+          "low voltage"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_MEC01",
+      "category": "single",
+      "instruction": "Estimate the service life of a rotating spindle subjected to cyclic bending.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC02",
+      "category": "single",
+      "instruction": "Determine the geometry of an impeller for a specified machine duty.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC03",
+      "category": "single",
+      "instruction": "Calculate the power dissipated by a belt-driven transmission under operating load.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC04",
+      "category": "single",
+      "instruction": "Select a rolling bearing arrangement for a high-speed rotating assembly.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC05",
+      "category": "single",
+      "instruction": "Assess the thermal expansion allowance required in a machine casing.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MEC06",
+      "category": "single",
+      "instruction": "Determine the gear tooth forces in a two-stage speed reducer.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU01",
+      "category": "single",
+      "instruction": "Calculate the buoyant force acting on a submerged floating pontoon.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU02",
+      "category": "single",
+      "instruction": "Determine the jet reaction force produced by a converging nozzle.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU03",
+      "category": "single",
+      "instruction": "Classify the flow regime in a rectangular open channel at the stated depth.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "flow regime"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_FLU04",
+      "category": "single",
+      "instruction": "Estimate the discharge through a sharp-edged opening under a known head.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU05",
+      "category": "single",
+      "instruction": "Determine the pressure distribution along a submerged curved gate.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_FLU06",
+      "category": "single",
+      "instruction": "Calculate the critical depth for a given open-channel discharge.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM01",
+      "category": "single",
+      "instruction": "Determine the coefficient of performance of a refrigeration unit from its heat duties.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "refrigeration"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM02",
+      "category": "single",
+      "instruction": "Quantify the exergy destroyed during a throttling process.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM03",
+      "category": "single",
+      "instruction": "Estimate the thermal efficiency of a regenerative steam cycle.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "thermal efficiency"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_THM04",
+      "category": "single",
+      "instruction": "Determine the entropy change of a gas during an irreversible expansion.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "entropy"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_THM05",
+      "category": "single",
+      "instruction": "Evaluate the energy rejected by a condenser during steady operation.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_THM06",
+      "category": "single",
+      "instruction": "Calculate the ideal work requirement for compressing a gas between two specified states.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL01",
+      "category": "multi",
+      "instruction": "Design a highway overpass pier and assess the settlement of its supporting ground.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "settlement"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL02",
+      "category": "multi",
+      "instruction": "Assess vibration-induced fatigue in a machine frame supporting a reciprocating unit.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical",
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL03",
+      "category": "multi",
+      "instruction": "Design a rooftop support frame for photovoltaic modules and check the electrical loading of its supply conductors.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical",
+        "structural"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "photovoltaic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL04",
+      "category": "multi",
+      "instruction": "Lay out a stormwater detention facility and calculate the outlet channel's discharge capacity.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "stormwater"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL05",
+      "category": "multi",
+      "instruction": "Design a reinforced earth approach embankment and verify the stability of its retaining facing.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "embankment"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL06",
+      "category": "multi",
+      "instruction": "Plan a road lighting installation and determine the excavation quantities for its cable trenches.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "electrical"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "civil": [
+          "excavation",
+          "road"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL07",
+      "category": "multi",
+      "instruction": "Select a pump impeller and calculate the operating point of the connected liquid circuit.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL08",
+      "category": "multi",
+      "instruction": "Evaluate a gas compressor's shaft power and the temperature rise caused by compression.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "compressor"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL09",
+      "category": "multi",
+      "instruction": "Select an electric motor for a conveyor drive and determine its mechanical duty under variable loading.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "mechanical"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL10",
+      "category": "multi",
+      "instruction": "Determine the heat transfer and pressure change in a liquid flowing through a heated channel.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "fluid",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "heat transfer"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL11",
+      "category": "multi",
+      "instruction": "Evaluate electrical losses in a power transformer and calculate the heat that its cooling system must remove.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "electrical": [
+          "electrical",
+          "transformer"
+        ],
+        "mechanical": [
+          "cooling system"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_MUL12",
+      "category": "multi",
+      "instruction": "Check the loading on a flood barrier and determine the hydrostatic forces acting on its supporting structure.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid",
+        "structural"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "hydrostatic"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX01",
+      "category": "contextual",
+      "instruction": "Determine the section modulus needed for a cantilevered sign support under wind action.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX02",
+      "category": "contextual",
+      "instruction": "Check the load path through a braced frame with eccentric beam connections.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX03",
+      "category": "contextual",
+      "instruction": "Calculate the traffic capacity of a signalized intersection during the design peak hour.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX04",
+      "category": "contextual",
+      "instruction": "Estimate the infiltration capacity of a landscaped drainage feature from field test results.",
+      "expected_primary": "civil",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX05",
+      "category": "contextual",
+      "instruction": "Determine the harmonic distortion at a distribution point supplying variable-speed drives.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX06",
+      "category": "contextual",
+      "instruction": "Calculate the touch potential around an equipment enclosure during an earth fault.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX07",
+      "category": "contextual",
+      "instruction": "Estimate the torque required to accelerate a flywheel to its operating speed.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX08",
+      "category": "contextual",
+      "instruction": "Determine the lubricant film requirements for a heavily loaded journal bearing.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX09",
+      "category": "contextual",
+      "instruction": "Calculate the hydraulic jump location downstream of a sluice gate.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "hydraulic"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_CTX10",
+      "category": "contextual",
+      "instruction": "Determine the drag force on a submerged body moving through still water.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX11",
+      "category": "contextual",
+      "instruction": "Evaluate the change in availability when steam expands through an insulated device.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_CTX12",
+      "category": "contextual",
+      "instruction": "Determine the equilibrium state of a pure substance after a constant-pressure heating process.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RD_UNK01",
+      "category": "unknown",
+      "instruction": "Compare employee retention rates across three departments using annual staff records.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK02",
+      "category": "unknown",
+      "instruction": "Write a newspaper column discussing the social effects of urban migration.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK03",
+      "category": "unknown",
+      "instruction": "Estimate the cash flow required to expand a small retail business.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK04",
+      "category": "unknown",
+      "instruction": "Analyze customer traffic patterns on an online shopping platform.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK05",
+      "category": "unknown",
+      "instruction": "Prepare a survey of public attitudes toward changes in school policy.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK06",
+      "category": "unknown",
+      "instruction": "Compare soil moisture readings from a botanical garden's planting beds.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK07",
+      "category": "unknown",
+      "instruction": "Explain the historical foundations of a constitutional system.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK08",
+      "category": "unknown",
+      "instruction": "Assess the influence of advertising campaigns on consumer preferences.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK09",
+      "category": "unknown",
+      "instruction": "Develop a communication strategy for a community fundraising drive.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK10",
+      "category": "unknown",
+      "instruction": "Examine the relationship between sleep habits and student examination results.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK11",
+      "category": "unknown",
+      "instruction": "Create a classification of musical compositions by rhythm and genre.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RD_UNK12",
+      "category": "unknown",
+      "instruction": "Evaluate the visual composition of a landscape photography portfolio.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    }
+  ]
+}

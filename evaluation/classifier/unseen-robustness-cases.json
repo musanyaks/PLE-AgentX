@@ -1,0 +1,520 @@
+[
+  {
+    "id": "UR_STR01",
+    "category": "single",
+    "instruction": "Assess the serviceability of a prestressed concrete floor panel under occupancy loading.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "UR_STR02",
+    "category": "single",
+    "instruction": "Determine the force carried by each diagonal in a pin-jointed roof lattice.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "UR_STR03",
+    "category": "single",
+    "instruction": "Check the resistance of a reinforced concrete pier subjected to combined bending and compression.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "UR_STR04",
+    "category": "single",
+    "instruction": "Estimate the displacement of a cantilever retaining support under lateral earth action.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "UR_CIV01",
+    "category": "single",
+    "instruction": "Compute the borrow material required to raise a construction platform to its design elevation.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "UR_CIV02",
+    "category": "single",
+    "instruction": "Establish the horizontal and vertical geometry of a rural highway centreline.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "UR_CIV03",
+    "category": "single",
+    "instruction": "Evaluate the bearing and drainage characteristics of a compacted subgrade.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "UR_CIV04",
+    "category": "single",
+    "instruction": "Prepare a digital elevation model from field-collected ground coordinates.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "UR_ELE01",
+    "category": "single",
+    "instruction": "Determine the conductor size needed to limit voltage loss along a long feeder.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "UR_ELE02",
+    "category": "single",
+    "instruction": "Coordinate overcurrent protection between an upstream breaker and downstream circuits.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "UR_ELE03",
+    "category": "single",
+    "instruction": "Calculate the reactive power compensation required to improve an industrial installation's power factor.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "UR_ELE04",
+    "category": "single",
+    "instruction": "Assess the insulation coordination of a medium-voltage distribution installation.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "UR_MEC01",
+    "category": "single",
+    "instruction": "Determine the fatigue life of a rotating machine spindle under cyclic loading.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "UR_MEC02",
+    "category": "single",
+    "instruction": "Select a suitable impeller geometry for a centrifugal water-moving machine.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "UR_MEC03",
+    "category": "single",
+    "instruction": "Estimate the pressure and temperature rise across an industrial air compressor.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "UR_MEC04",
+    "category": "single",
+    "instruction": "Calculate the power required to overcome friction in a belt-driven transmission.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "UR_FLU01",
+    "category": "single",
+    "instruction": "Determine the buoyant force acting on a submerged rectangular pontoon.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "UR_FLU02",
+    "category": "single",
+    "instruction": "Estimate the flow rate through a nozzle from the measured upstream and downstream conditions.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "UR_FLU03",
+    "category": "single",
+    "instruction": "Calculate the hydraulic grade line along a branched water distribution main.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "UR_FLU04",
+    "category": "single",
+    "instruction": "Determine whether the flow in an open channel is subcritical or supercritical.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "UR_THM01",
+    "category": "single",
+    "instruction": "Calculate the entropy produced when heat passes across a finite temperature difference.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "UR_THM02",
+    "category": "single",
+    "instruction": "Determine the coefficient of performance of a vapour-compression cooling cycle.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "UR_THM03",
+    "category": "single",
+    "instruction": "Estimate the exergy destroyed during an irreversible heating process.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "UR_THM04",
+    "category": "single",
+    "instruction": "Use refrigerant property data to establish the thermodynamic state before and after an expansion valve.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "UR_MUL01",
+    "category": "multi",
+    "instruction": "Design a reinforced concrete bridge pier and assess riverbed scour around its foundation.",
+    "expected_domains": [
+      "civil",
+      "fluid",
+      "structural"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL02",
+    "category": "multi",
+    "instruction": "Specify the electrical protection for a motor and determine the torque capacity of its reduction gearbox.",
+    "expected_domains": [
+      "electrical",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL03",
+    "category": "multi",
+    "instruction": "Calculate the heat rejected by an industrial cooling cycle and size the water circuit that carries it away.",
+    "expected_domains": [
+      "fluid",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL04",
+    "category": "multi",
+    "instruction": "Design the steel support for a photovoltaic array and calculate the electrical output of its modules.",
+    "expected_domains": [
+      "electrical",
+      "structural"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL05",
+    "category": "multi",
+    "instruction": "Determine the pump duty for a rising main and calculate the frictional losses along the pipeline.",
+    "expected_domains": [
+      "fluid",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL06",
+    "category": "multi",
+    "instruction": "Assess the thermal expansion of a process vessel and check the loads transferred to its supporting frame.",
+    "expected_domains": [
+      "structural",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL07",
+    "category": "multi",
+    "instruction": "Develop an urban runoff collection channel and determine the open-channel flow conditions for its design discharge.",
+    "expected_domains": [
+      "civil",
+      "fluid"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL08",
+    "category": "multi",
+    "instruction": "Calculate the electrical demand of a refrigeration plant and evaluate the heat removed from its refrigerated space.",
+    "expected_domains": [
+      "electrical",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL09",
+    "category": "multi",
+    "instruction": "Evaluate the stability of a cut slope and design the reinforced support needed to retain the ground.",
+    "expected_domains": [
+      "civil",
+      "structural"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL10",
+    "category": "multi",
+    "instruction": "Evaluate cooling requirements for gas-turbine blades and determine the energy carried away by the exhaust gases.",
+    "expected_domains": [
+      "mechanical",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL11",
+    "category": "multi",
+    "instruction": "Size a distribution transformer and assess the heat dissipated through its cooling-fluid circuit.",
+    "expected_domains": [
+      "electrical",
+      "fluid",
+      "thermodynamics"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_MUL12",
+    "category": "multi",
+    "instruction": "Design a mechanically driven ventilation system and calculate the electrical supply needed by its motor.",
+    "expected_domains": [
+      "electrical",
+      "mechanical"
+    ],
+    "expected_primary": "multi-disciplinary"
+  },
+  {
+    "id": "UR_AMB01",
+    "category": "ambiguous",
+    "instruction": "Determine the bending resistance of a timber member used as a structural lintel.",
+    "expected_domains": [
+      "structural"
+    ],
+    "expected_primary": "structural"
+  },
+  {
+    "id": "UR_AMB02",
+    "category": "ambiguous",
+    "instruction": "Survey the existing ground levels to prepare a construction-site contour plan.",
+    "expected_domains": [
+      "civil"
+    ],
+    "expected_primary": "civil"
+  },
+  {
+    "id": "UR_AMB03",
+    "category": "ambiguous",
+    "instruction": "Calculate the current drawn by a resistive load connected to a DC source.",
+    "expected_domains": [
+      "electrical"
+    ],
+    "expected_primary": "electrical"
+  },
+  {
+    "id": "UR_AMB04",
+    "category": "ambiguous",
+    "instruction": "Determine the work delivered by an expanding gas inside a piston-cylinder assembly.",
+    "expected_domains": [
+      "thermodynamics"
+    ],
+    "expected_primary": "thermodynamics"
+  },
+  {
+    "id": "UR_AMB05",
+    "category": "ambiguous",
+    "instruction": "Calculate the discharge coefficient for a sharp-edged opening in a water reservoir.",
+    "expected_domains": [
+      "fluid"
+    ],
+    "expected_primary": "fluid"
+  },
+  {
+    "id": "UR_AMB06",
+    "category": "ambiguous",
+    "instruction": "Estimate the mechanical power transmitted by a coupling between two rotating machines.",
+    "expected_domains": [
+      "mechanical"
+    ],
+    "expected_primary": "mechanical"
+  },
+  {
+    "id": "UR_AMB07",
+    "category": "ambiguous",
+    "instruction": "Write a persuasive speech about the structural foundations of a democratic society.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_AMB08",
+    "category": "ambiguous",
+    "instruction": "Prepare a marketing survey to measure current customer preferences.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_AMB09",
+    "category": "ambiguous",
+    "instruction": "Explain the social impact of a power shift in a regional political organization.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_AMB10",
+    "category": "ambiguous",
+    "instruction": "Develop a business strategy to improve the flow of information between departments.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_AMB11",
+    "category": "ambiguous",
+    "instruction": "Analyze the key drivers of employee performance and workplace productivity.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_AMB12",
+    "category": "ambiguous",
+    "instruction": "Prepare a historical account of the development of the railway network.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK01",
+    "category": "unknown",
+    "instruction": "Prepare a cash budget and projected income statement for a new retail outlet.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK02",
+    "category": "unknown",
+    "instruction": "Estimate the probability of default in a portfolio of small-business loans.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK03",
+    "category": "unknown",
+    "instruction": "Develop a sampling strategy for a household income survey.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK04",
+    "category": "unknown",
+    "instruction": "Calculate the median examination result and standard deviation for a student cohort.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK05",
+    "category": "unknown",
+    "instruction": "Prepare a recruitment and staff retention plan for a manufacturing company.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK06",
+    "category": "unknown",
+    "instruction": "Analyze seasonal changes in crop yields using historical agricultural records.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK07",
+    "category": "unknown",
+    "instruction": "Write a public procurement compliance report for a county department.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK08",
+    "category": "unknown",
+    "instruction": "Develop a database schema for tracking customer orders and invoices.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK09",
+    "category": "unknown",
+    "instruction": "Calculate the compound annual growth rate of a company's revenue.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK10",
+    "category": "unknown",
+    "instruction": "Prepare a community engagement plan for a proposed public health campaign.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK11",
+    "category": "unknown",
+    "instruction": "Summarize the legal requirements for registering a new business.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  },
+  {
+    "id": "UR_UNK12",
+    "category": "unknown",
+    "instruction": "Examine the association between employee absenteeism and workplace satisfaction using staff survey data.",
+    "expected_domains": [],
+    "expected_primary": "unknown"
+  }
+]

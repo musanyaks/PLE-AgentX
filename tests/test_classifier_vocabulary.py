@@ -1,6 +1,12 @@
 """Vocabulary coverage and false-positive tests for the engineering classifier."""
 
+import sys
 import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from agent.classifier import classify_task
 
@@ -339,5 +345,183 @@ class MechanicalTransmissionVocabularyTests(unittest.TestCase):
             "Identify the key factors affecting business performance."
         )
 
+
+
+class RobustnessCycleVocabularyTests(unittest.TestCase):
+    """Regression coverage for the expanded classifier vocabulary."""
+
+    def assert_detects(self, instruction, expected_domains):
+        result = classify_task(instruction)
+        self.assertTrue(
+            expected_domains.issubset(set(result.domains)),
+            msg=(
+                f"{instruction!r}: expected {expected_domains}, "
+                f"got {set(result.domains)}"
+            ),
+        )
+
+    def test_structural_robustness_vocabulary(self):
+        cases = [
+            "Check a post-tensioned floor plate.",
+            "Assess a prestressed concrete member.",
+            "Size the anchorage zone of a prestressed beam.",
+            "Calculate the section modulus of a cantilever support.",
+            "Check the stability of a braced frame.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"structural"})
+
+    def test_civil_robustness_vocabulary(self):
+        cases = [
+            "Estimate borrow material for a construction platform.",
+            "Calculate earthworks between road formation levels.",
+            "Create a terrain surface from surveyed spot heights.",
+            "Set out a rural access route.",
+            "Determine storage in a roadside detention basin.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"civil"})
+
+    def test_electrical_robustness_vocabulary(self):
+        cases = [
+            "Coordinate protective devices on a radial distribution circuit.",
+            "Size a capacitor bank using the installation displacement factor.",
+            "Estimate the short-circuit level at a distribution board.",
+            "Assess harmonic distortion caused by nonlinear electrical loads.",
+            "Calculate touch potential during an earth fault.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"electrical"})
+
+    def test_mechanical_robustness_vocabulary(self):
+        cases = [
+            "Estimate fatigue life of a rotating spindle.",
+            "Determine the geometry of a machine impeller.",
+            "Calculate power transmitted by a belt-driven transmission.",
+            "Select a rolling bearing for a rotating assembly.",
+            "Calculate the dynamic balancing correction for a rotor.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"mechanical"})
+
+    def test_fluid_robustness_vocabulary(self):
+        cases = [
+            "Calculate buoyant force on a submerged pontoon.",
+            "Determine jet reaction from a converging nozzle.",
+            "Estimate discharge through a sharp-edged opening.",
+            "Calculate pressure on a submerged curved gate.",
+            "Determine critical depth in an open channel.",
+            "Calculate the water surface profile upstream of a broad-crested weir.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"fluid"})
+
+    def test_thermodynamics_robustness_vocabulary(self):
+        cases = [
+            "Calculate the coefficient of performance of a refrigeration unit.",
+            "Quantify exergy destruction during a throttling process.",
+            "Determine the thermal efficiency of an ideal Brayton cycle.",
+            "Calculate the quality of wet steam from its enthalpy.",
+            "Evaluate entropy generation in a heat exchanger.",
+            "Calculate the work required for gas compression.",
+        ]
+        for instruction in cases:
+            with self.subTest(instruction=instruction):
+                self.assert_detects(instruction, {"thermodynamics"})
+
+    def test_refrigeration_and_heat_rejection_remain_multidisciplinary(self):
+        result = classify_task(
+            "Design a refrigeration cycle and calculate its required "
+            "heat rejection."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertTrue(
+            {"mechanical", "thermodynamics"}.issubset(set(result.domains))
+        )
+
+    def test_transformer_cooling_does_not_create_mechanical_classification(self):
+        result = classify_task(
+            "Evaluate electrical losses in a power transformer and "
+            "calculate the heat that its cooling system must remove."
+        )
+        self.assertEqual(result.primary_domain, "multi-disciplinary")
+        self.assertTrue(
+            {"electrical", "thermodynamics"}.issubset(set(result.domains))
+        )
+        self.assertNotIn("mechanical", result.domains)
+
+
+class RobustnessCycleMissedCaseTests(unittest.TestCase):
+    """Regression tests for misses found in the 72-case development run."""
+
+    def assert_exact_domains(self, instruction, expected_domains):
+        result = classify_task(instruction)
+        self.assertEqual(
+            set(result.domains),
+            set(expected_domains),
+            msg=(
+                f"{instruction!r}: expected {set(expected_domains)}, "
+                f"got {set(result.domains)}"
+            ),
+        )
+
+    def test_condenser_heat_rejection_is_thermodynamics(self):
+        self.assert_exact_domains(
+            "Evaluate the energy rejected by a condenser during steady operation.",
+            {"thermodynamics"},
+        )
+
+    def test_gas_compression_work_is_thermodynamics(self):
+        self.assert_exact_domains(
+            "Calculate the ideal work requirement for compressing a gas between two specified states.",
+            {"thermodynamics"},
+        )
+
+    def test_photovoltaic_rooftop_support_is_structural_and_electrical(self):
+        self.assert_exact_domains(
+            "Design a rooftop support frame for photovoltaic modules and check the electrical loading of its supply conductors.",
+            {"structural", "electrical"},
+        )
+
+    def test_stormwater_detention_outlet_is_civil_and_fluid(self):
+        self.assert_exact_domains(
+            "Lay out a stormwater detention facility and calculate the outlet channel's discharge capacity.",
+            {"civil", "fluid"},
+        )
+
+    def test_electric_motor_conveyor_duty_is_electrical_and_mechanical(self):
+        self.assert_exact_domains(
+            "Select an electric motor for a conveyor drive and determine its mechanical duty under variable loading.",
+            {"electrical", "mechanical"},
+        )
+
+    def test_signalized_intersection_capacity_is_civil(self):
+        self.assert_exact_domains(
+            "Calculate the traffic capacity of a signalized intersection during the design peak hour.",
+            {"civil"},
+        )
+
+    def test_drainage_infiltration_capacity_is_civil(self):
+        self.assert_exact_domains(
+            "Estimate the infiltration capacity of a landscaped drainage feature from field test results.",
+            {"civil"},
+        )
+
+    def test_flywheel_acceleration_torque_is_mechanical(self):
+        self.assert_exact_domains(
+            "Estimate the torque required to accelerate a flywheel to its operating speed.",
+            {"mechanical"},
+        )
+
+    def test_journal_bearing_lubricant_film_is_mechanical(self):
+        self.assert_exact_domains(
+            "Determine the lubricant film requirements for a heavily loaded journal bearing.",
+            {"mechanical"},
+        )
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,27 @@
+{
+  "dataset": "unseen-robustness-cases.json",
+  "cases": 60,
+  "category_counts": {
+    "single": 24,
+    "multi": 12,
+    "ambiguous": 12,
+    "unknown": 12
+  },
+  "primary_label_counts": {
+    "structural": 5,
+    "civil": 5,
+    "electrical": 5,
+    "mechanical": 5,
+    "fluid": 5,
+    "thermodynamics": 5,
+    "multi-disciplinary": 12,
+    "unknown": 18
+  },
+  "sha256": "be585f2c19b27883e95a09d2cc80ded65b3ac590a91182cc816ee1df63c13137",
+  "status": "frozen-before-first-classifier-evaluation",
+  "notes": [
+    "Hand-authored challenge; not an independent external benchmark.",
+    "Do not tune classifier against this challenge.",
+    "Any future classifier changes require a new separately authored challenge."
+  ]
+}

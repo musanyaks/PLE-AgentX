@@ -1,0 +1,1064 @@
+{
+  "summary": {
+    "total_cases": 36,
+    "primary_correct": 28,
+    "primary_accuracy": 0.7778,
+    "exact_domain_set_correct": 27,
+    "exact_domain_set_accuracy": 0.75
+  },
+  "category_metrics": {
+    "contextual": {
+      "cases": 6,
+      "primary_correct": 5,
+      "primary_accuracy": 0.8333
+    },
+    "multi": {
+      "cases": 6,
+      "primary_correct": 4,
+      "primary_accuracy": 0.6667
+    },
+    "single": {
+      "cases": 18,
+      "primary_correct": 13,
+      "primary_accuracy": 0.7222
+    },
+    "unknown": {
+      "cases": 6,
+      "primary_correct": 6,
+      "primary_accuracy": 1.0
+    }
+  },
+  "domain_metrics": {
+    "structural": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.8333,
+      "f1": 0.9091
+    },
+    "civil": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "electrical": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667
+    },
+    "mechanical": {
+      "tp": 5,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.8333,
+      "recall": 0.8333,
+      "f1": 0.8333
+    },
+    "fluid": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.5714,
+      "f1": 0.7273
+    },
+    "thermodynamics": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "micro_average": {
+      "tp": 28,
+      "fp": 1,
+      "fn": 8,
+      "precision": 0.9655,
+      "recall": 0.7778,
+      "f1": 0.8615
+    },
+    "macro_average": {
+      "precision": 0.9722,
+      "recall": 0.7897,
+      "f1": 0.8561
+    }
+  },
+  "primary_confusion_matrix": {
+    "structural": {
+      "structural": 3,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 1
+    },
+    "civil": {
+      "structural": 0,
+      "civil": 4,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "electrical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 1,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 3
+    },
+    "mechanical": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 3,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 1
+    },
+    "fluid": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 3,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 1
+    },
+    "thermodynamics": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 4,
+      "multi-disciplinary": 0,
+      "unknown": 0
+    },
+    "multi-disciplinary": {
+      "structural": 0,
+      "civil": 1,
+      "electrical": 0,
+      "mechanical": 1,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 4,
+      "unknown": 0
+    },
+    "unknown": {
+      "structural": 0,
+      "civil": 0,
+      "electrical": 0,
+      "mechanical": 0,
+      "fluid": 0,
+      "thermodynamics": 0,
+      "multi-disciplinary": 0,
+      "unknown": 6
+    }
+  },
+  "confidence_diagnostics": {
+    "mean_confidence_correct_primary": 0.5036,
+    "mean_confidence_incorrect_primary": 0.1375,
+    "correct_case_count": 28,
+    "incorrect_case_count": 8,
+    "interpretation": "Heuristic scores, not calibrated probabilities."
+  },
+  "errors": [
+    {
+      "id": "RV_STR01",
+      "category": "single",
+      "instruction": "Verify the bending resistance of a composite steel-concrete floor beam.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_ELE02",
+      "category": "single",
+      "instruction": "Select a circuit breaker rating for a motor feeder using its fault level.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_ELE03",
+      "category": "single",
+      "instruction": "Calculate the reactive power demand of an industrial installation from measured power factor.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MEC01",
+      "category": "single",
+      "instruction": "Determine the stress concentration around a keyseat in a rotating machine shaft.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_FLU01",
+      "category": "single",
+      "instruction": "Determine the energy grade line along a pressurized water main.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MUL03",
+      "category": "multi",
+      "instruction": "Determine the duty point of a centrifugal pump and assess the power required at its shaft.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "centrifugal pump"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MUL04",
+      "category": "multi",
+      "instruction": "Calculate the electrical input and heat rejection of an electrically driven heat pump.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical",
+        "thermodynamics"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "electrical": [
+          "electrical"
+        ],
+        "mechanical": [
+          "heat rejection"
+        ],
+        "thermodynamics": [
+          "heat pump"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MUL06",
+      "category": "multi",
+      "instruction": "Design a roadside drainage channel and verify its capacity for the selected design storm.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "roadside drainage"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_CTX03",
+      "category": "contextual",
+      "instruction": "Assess voltage imbalance across the phases of an industrial supply.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    }
+  ],
+  "predictions": [
+    {
+      "id": "RV_STR01",
+      "category": "single",
+      "instruction": "Verify the bending resistance of a composite steel-concrete floor beam.",
+      "expected_primary": "structural",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_STR02",
+      "category": "single",
+      "instruction": "Determine the buckling resistance of a compression member in a portal frame.",
+      "expected_primary": "structural",
+      "predicted_primary": "structural",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [
+        "structural"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "structural": [
+          "buckling",
+          "compression member"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_STR03",
+      "category": "single",
+      "instruction": "Calculate the reinforcement required around an opening in a concrete slab.",
+      "expected_primary": "structural",
+      "predicted_primary": "structural",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [
+        "structural"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "structural": [
+          "reinforcement"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CIV01",
+      "category": "single",
+      "instruction": "Determine the earthwork quantities between two proposed road formation levels.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.95,
+      "matched_keywords": {
+        "civil": [
+          "earthwork",
+          "earthwork quantities",
+          "road",
+          "road formation",
+          "road formation levels"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CIV02",
+      "category": "single",
+      "instruction": "Assess the bearing suitability of a granular foundation layer for a rural road.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "road"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CIV03",
+      "category": "single",
+      "instruction": "Calculate the design storage capacity of a municipal stormwater pond.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "stormwater"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_ELE01",
+      "category": "single",
+      "instruction": "Determine the voltage regulation of a distribution transformer under changing demand.",
+      "expected_primary": "electrical",
+      "predicted_primary": "electrical",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [
+        "electrical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "transformer",
+          "voltage regulation"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_ELE02",
+      "category": "single",
+      "instruction": "Select a circuit breaker rating for a motor feeder using its fault level.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_ELE03",
+      "category": "single",
+      "instruction": "Calculate the reactive power demand of an industrial installation from measured power factor.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MEC01",
+      "category": "single",
+      "instruction": "Determine the stress concentration around a keyseat in a rotating machine shaft.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MEC02",
+      "category": "single",
+      "instruction": "Estimate the power required to drive a screw conveyor at its specified throughput.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "screw conveyor"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_MEC03",
+      "category": "single",
+      "instruction": "Select a suitable coupling for a misaligned industrial drive train.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "drive train"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_FLU01",
+      "category": "single",
+      "instruction": "Determine the energy grade line along a pressurized water main.",
+      "expected_primary": "fluid",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_FLU02",
+      "category": "single",
+      "instruction": "Calculate the force exerted by a flowing water jet on a stationary curved vane.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "fluid": [
+          "curved vane",
+          "water jet"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_FLU03",
+      "category": "single",
+      "instruction": "Estimate the discharge capacity of a rectangular measuring flume.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "fluid": [
+          "measuring flume"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_THM01",
+      "category": "single",
+      "instruction": "Calculate the thermal efficiency of an ideal Brayton power cycle.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "thermal efficiency"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_THM02",
+      "category": "single",
+      "instruction": "Determine the quality of wet steam from its pressure and specific enthalpy.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "thermodynamics": [
+          "enthalpy",
+          "wet steam"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_THM03",
+      "category": "single",
+      "instruction": "Evaluate the entropy generation in a heat exchanger operating between two fluid streams.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "thermodynamics": [
+          "entropy",
+          "entropy generation",
+          "heat exchanger"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_MUL01",
+      "category": "multi",
+      "instruction": "Design a bridge approach embankment and verify the structural capacity of its abutment.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "civil",
+        "structural"
+      ],
+      "predicted_domains": [
+        "civil",
+        "structural"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "structural": [
+          "structural"
+        ],
+        "civil": [
+          "embankment"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_MUL02",
+      "category": "multi",
+      "instruction": "Specify a variable-speed motor drive and calculate the torque required by its driven machine.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "electrical": [
+          "variable speed motor drive"
+        ],
+        "mechanical": [
+          "driven machine"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_MUL03",
+      "category": "multi",
+      "instruction": "Determine the duty point of a centrifugal pump and assess the power required at its shaft.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "fluid",
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "mechanical": [
+          "centrifugal pump"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MUL04",
+      "category": "multi",
+      "instruction": "Calculate the electrical input and heat rejection of an electrically driven heat pump.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "electrical",
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "electrical",
+        "mechanical",
+        "thermodynamics"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "electrical": [
+          "electrical"
+        ],
+        "mechanical": [
+          "heat rejection"
+        ],
+        "thermodynamics": [
+          "heat pump"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_MUL05",
+      "category": "multi",
+      "instruction": "Determine the hydrostatic loading on a water-retaining wall and check its structural resistance.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "multi-disciplinary",
+      "expected_domains": [
+        "fluid",
+        "structural"
+      ],
+      "predicted_domains": [
+        "fluid",
+        "structural"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "structural": [
+          "structural"
+        ],
+        "fluid": [
+          "hydrostatic"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_MUL06",
+      "category": "multi",
+      "instruction": "Design a roadside drainage channel and verify its capacity for the selected design storm.",
+      "expected_primary": "multi-disciplinary",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil",
+        "fluid"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "civil": [
+          "roadside drainage"
+        ]
+      },
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_CTX01",
+      "category": "contextual",
+      "instruction": "Check the load-carrying capacity of a lattice tower under combined wind and self-weight.",
+      "expected_primary": "structural",
+      "predicted_primary": "structural",
+      "expected_domains": [
+        "structural"
+      ],
+      "predicted_domains": [
+        "structural"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "structural": [
+          "lattice tower"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CTX02",
+      "category": "contextual",
+      "instruction": "Determine the cut and fill quantities needed to achieve the proposed site formation.",
+      "expected_primary": "civil",
+      "predicted_primary": "civil",
+      "expected_domains": [
+        "civil"
+      ],
+      "predicted_domains": [
+        "civil"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "civil": [
+          "cut and fill",
+          "cut and fill quantities",
+          "site formation"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CTX03",
+      "category": "contextual",
+      "instruction": "Assess voltage imbalance across the phases of an industrial supply.",
+      "expected_primary": "electrical",
+      "predicted_primary": "unknown",
+      "expected_domains": [
+        "electrical"
+      ],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": false,
+      "domain_set_correct": false
+    },
+    {
+      "id": "RV_CTX04",
+      "category": "contextual",
+      "instruction": "Calculate the dynamic balancing correction required for a rotating rotor.",
+      "expected_primary": "mechanical",
+      "predicted_primary": "mechanical",
+      "expected_domains": [
+        "mechanical"
+      ],
+      "predicted_domains": [
+        "mechanical"
+      ],
+      "confidence": 0.75,
+      "matched_keywords": {
+        "mechanical": [
+          "balancing correction",
+          "dynamic balancing",
+          "rotating rotor"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CTX05",
+      "category": "contextual",
+      "instruction": "Determine the water surface profile upstream of a broad-crested weir.",
+      "expected_primary": "fluid",
+      "predicted_primary": "fluid",
+      "expected_domains": [
+        "fluid"
+      ],
+      "predicted_domains": [
+        "fluid"
+      ],
+      "confidence": 0.65,
+      "matched_keywords": {
+        "fluid": [
+          "broad crested weir",
+          "water surface profile"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_CTX06",
+      "category": "contextual",
+      "instruction": "Calculate the change in availability of a closed system during heating.",
+      "expected_primary": "thermodynamics",
+      "predicted_primary": "thermodynamics",
+      "expected_domains": [
+        "thermodynamics"
+      ],
+      "predicted_domains": [
+        "thermodynamics"
+      ],
+      "confidence": 0.55,
+      "matched_keywords": {
+        "thermodynamics": [
+          "change in availability"
+        ]
+      },
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK01",
+      "category": "unknown",
+      "instruction": "Compare the profitability of three retail outlets using their annual accounts.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK02",
+      "category": "unknown",
+      "instruction": "Analyze the relationship between rainfall patterns and household food expenditure.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK03",
+      "category": "unknown",
+      "instruction": "Write a policy brief on the effects of digital learning in secondary schools.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK04",
+      "category": "unknown",
+      "instruction": "Classify customer feedback into positive, neutral, and negative sentiment.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK05",
+      "category": "unknown",
+      "instruction": "Estimate the demand for rental housing in a growing town.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    },
+    {
+      "id": "RV_UNK06",
+      "category": "unknown",
+      "instruction": "Study the effect of different teaching methods on student attendance.",
+      "expected_primary": "unknown",
+      "predicted_primary": "unknown",
+      "expected_domains": [],
+      "predicted_domains": [],
+      "confidence": 0.0,
+      "matched_keywords": {},
+      "primary_correct": true,
+      "domain_set_correct": true
+    }
+  ]
+}

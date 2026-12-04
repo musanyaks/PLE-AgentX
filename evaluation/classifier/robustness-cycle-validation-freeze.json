@@ -1,0 +1,28 @@
+{
+  "dataset": "robustness-cycle-validation-cases.json",
+  "cases": 36,
+  "category_counts": {
+    "single": 18,
+    "multi": 6,
+    "contextual": 6,
+    "unknown": 6
+  },
+  "primary_label_counts": {
+    "structural": 4,
+    "civil": 4,
+    "electrical": 4,
+    "mechanical": 4,
+    "fluid": 4,
+    "thermodynamics": 4,
+    "multi-disciplinary": 6,
+    "unknown": 6
+  },
+  "sha256": "07287984d5697013b57c1770791914c4b7bc7821fe59262e357f0a1c4a28f1d6",
+  "status": "frozen-before-first-classifier-evaluation",
+  "notes": [
+    "Hand-authored validation challenge; not an independent external benchmark.",
+    "Do not tune classifier against this validation set.",
+    "Evaluate only after the development candidate is frozen.",
+    "Any subsequent tuning requires a new separately authored validation set."
+  ]
+}
