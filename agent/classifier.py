@@ -205,6 +205,57 @@ DOMAIN_KEYWORDS["thermodynamics"].update({
 
 
 
+
+
+# Ambiguous indicators require supporting engineering context.
+# This prevents ordinary-language uses from independently triggering a domain.
+AMBIGUOUS_KEYWORD_CONTEXTS = {
+    "road": {
+        "pavement", "highway", "traffic", "subgrade",
+        "road drainage", "road formation",
+        "carriageway", "intersection", "roadside",
+    },
+    "shear": {
+        "beam", "concrete", "structural",
+        "bending moment", "girder", "truss", "member",
+    },
+    "reinforcement": {
+        "concrete", "rebar", "reinforcing bar",
+        "beam", "column", "slab", "footing",
+    },
+    "settlement": {
+        "foundation", "soil", "geotechnical", "footing",
+        "ground", "consolidation", "bearing capacity",
+    },
+    "grading": {
+        "soil", "aggregate", "earthwork", "compaction",
+        "pavement", "slope", "terrain", "subgrade",
+        "construction", "particle size",
+    },
+    "convection": {
+        "thermal", "temperature", "heat transfer",
+        "heat exchanger", "cooling", "fluid", "conduction",
+        "natural convection", "forced convection",
+    },
+    "entropy": {
+        "thermodynamic", "gas", "steam", "heat",
+        "internal energy", "refrigeration", "cycle",
+        "compression", "expansion", "heat engine",
+        "pure substance",
+    },
+    "transformer": {
+        "electrical", "voltage", "winding", "power",
+        "three phase", "current", "circuit",
+        "distribution", "impedance", "substation",
+    },
+    "piping": {
+        "industrial", "process", "pump", "pipe", "fluid",
+        "pressure", "plant", "mechanical", "pipeline",
+        "valve", "flow", "hydraulic",
+    },
+}
+
+
 def _normalize(text: str) -> str:
     """Normalize task text for keyword matching."""
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
@@ -230,7 +281,16 @@ def classify_task(instruction: str) -> Classification:
         detected = tuple(
             sorted(
                 keyword for keyword in keywords
-                if f" {keyword} " in f" {text} "
+                if (
+                    f" {keyword} " in f" {text} "
+                    and (
+                        keyword not in AMBIGUOUS_KEYWORD_CONTEXTS
+                        or any(
+                            f" {context} " in f" {text} "
+                            for context in AMBIGUOUS_KEYWORD_CONTEXTS[keyword]
+                        )
+                    )
+                )
             )
         )
 
