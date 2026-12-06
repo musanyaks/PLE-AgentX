@@ -281,12 +281,12 @@ The fluid workflows use SI units and independently verify calculated quantities 
 
 **Model conventions and assumptions**
 
-- Equivalent pipe resistance uses \(R_i=8f_iL_i/(g\pi^2D_i^5)\), with head loss expressed as \(h=RQ^2\).
-- Series arrangements use \(R_{\mathrm{eq}}=\sum_i R_i\), assuming common flow through each pipe.
-- Parallel arrangements use \(R_{\mathrm{eq}}=(\sum_i R_i^{-1/2})^{-2}\), assuming equal head loss across branches.
+- Equivalent pipe resistance uses $R_i=8f_iL_i/(g\pi^2D_i^5)$, with head loss expressed as $h=RQ^2$.
+- Series arrangements use $R_{\mathrm{eq}}=\sum_i R_i$, assuming common flow through each pipe.
+- Parallel arrangements use $R_{\mathrm{eq}}=(\sum_i R_i^{-1/2})^{-2}$, assuming equal head loss across branches.
 - Equivalent-resistance calculations support 2–5 circular pipes with caller-supplied, fixed Darcy friction factors and positive pipe lengths and diameters.
 - The equivalent-resistance model assumes steady incompressible flow and constant gravity. It excludes minor losses, elevation differences, pumps, turbines, and flow-dependent friction-factor recalculation.
-- Combined pipe head loss uses Darcy–Weisbach for distributed loss and the sum of caller-supplied dimensionless loss coefficients for localized losses: \(h_f=f(L/D)V^2/(2g)\), \(h_m=(\sum K_i)V^2/(2g)\), and \(h_{total}=h_f+h_m\). Pressure drop is calculated as \(\Delta p=\rho g h_{total}\).
+- Combined pipe head loss uses Darcy–Weisbach for distributed loss and the sum of caller-supplied dimensionless loss coefficients for localized losses: $h_f=f(L/D)V^2/(2g)$, $h_m=(\sum K_i)V^2/(2g)$, and $h_{total}=h_f+h_m$. Pressure drop is calculated as $\Delta p=\rho g h_{total}$.
 - Combined head-loss calculations assume steady incompressible flow, a common reference mean velocity for all supplied loss coefficients, and caller-supplied friction factor and loss coefficients. The method does not derive fitting coefficients from geometry.
 - Pipe-network analysis assumes steady-state incompressible flow through connected circular pipes. Each pipe uses a caller-supplied fixed Darcy friction factor and optional minor-loss coefficient. Each connected component must contain at least one fixed-head boundary node. Junction demands are positive for withdrawals and negative for injections; boundary-node supply or withdrawal is calculated by the solver.
 - The pipe-network solver enforces junction continuity and pipe energy relationships, supports reverse flow, and reports node hydraulic heads, pipe flow rates, velocities, and continuity residuals. It supports up to 50 nodes and 100 pipes. It does not currently model pumps, turbines, transient flow, or automatic friction-factor iteration.
@@ -296,7 +296,7 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - Pump head adds energy, while turbine head and head loss subtract energy.
 - Standard gravity defaults to 9.80665 m/s².
 - Reference water density defaults to 1,000 kg/m³ for specific-gravity calculations.
-- Minor head loss uses \(h_m=KV^2/(2g)\), where \(K\) is a supplied dimensionless loss coefficient and \(V\) is its associated reference mean velocity.
+- Minor head loss uses $h_m=KV^2/(2g)$, where $K$ is a supplied dimensionless loss coefficient and $V$ is its associated reference mean velocity.
 - The supplied loss coefficient may represent one fitting or an aggregate of fittings. Aggregated coefficients must use the same reference velocity.
 - Minor head loss returns both the localized head loss and its corresponding pressure drop.
 
