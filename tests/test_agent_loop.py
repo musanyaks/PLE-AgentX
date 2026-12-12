@@ -573,5 +573,41 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.final_message, result)
 
 
+    async def test_unexpected_tool_exception_is_returned_to_model(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "convert_engineering_units",
+            {"value": 5, "from_unit": "m", "to_unit": "mm"},
+            "call_unexpected_error",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = "The conversion tool failed; no result was verified."
+        final_reply.finish = "stop"
+
+        agent.convert_engineering_units = AsyncMock(
+            side_effect=OSError("simulated tool failure")
+        )
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertEqual(agent.complete.await_count, 2)
+        tool_messages = [
+            message for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_unexpected_error",
+        )
+        self.assertIn("OSError", tool_messages[0]["content"])
+        self.assertIn("simulated tool failure", tool_messages[0]["content"])
+        self.assertEqual(result, final_reply.text)
+
+
 if __name__ == "__main__":
     unittest.main()

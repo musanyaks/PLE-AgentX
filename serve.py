@@ -2038,6 +2038,8 @@ class Agent:
         RuntimeError,
     ) as exc:
       return f"error: {type(exc).__name__}: {exc}"
+    except Exception as exc:
+      return f"error: unexpected {type(exc).__name__}: {exc}"
 
   async def convert_engineering_units(
       self,
