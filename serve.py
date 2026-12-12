@@ -394,10 +394,6 @@ TOOLS = [
             "description": "Method-specific numeric inputs in SI units.",
             "additionalProperties": {"type": "number"},
         },
-        tolerance={
-            "type": "number",
-            "description": "Optional verification tolerance; maximum 0.01.",
-        },
     ),
     tool(
         "calculate_electrical_quantity",
@@ -2242,7 +2238,6 @@ class Agent:
     """Calculate and independently verify a civil engineering quantity."""
     method = args.pop("method", None)
     parameters = args.pop("parameters", None)
-    tolerance = args.pop("tolerance", 1e-8)
 
     if args:
       raise ValueError(
@@ -2252,7 +2247,6 @@ class Agent:
     report = calculate_civil_quantity(
         method=method,
         parameters=parameters,
-        tolerance=tolerance,
     )
     return json.dumps(asdict(report), indent=2, allow_nan=False)
 

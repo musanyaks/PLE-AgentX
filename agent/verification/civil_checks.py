@@ -9,7 +9,7 @@ from agent.engineering.civil_quantities import (
     QuantityResult,
 )
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
 
@@ -37,7 +37,6 @@ def _check_numeric(
     name: str,
     actual: Any,
     expected: float,
-    tolerance: float,
 ) -> CivilVerificationCheck:
     if not is_finite_number(actual):
         return CivilVerificationCheck(
@@ -49,7 +48,7 @@ def _check_numeric(
     passed = math.isclose(
         actual,
         expected,
-        rel_tol=tolerance,
+        rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
         abs_tol=0.0,
     )
 
@@ -77,7 +76,6 @@ def verify_civil_quantity(
     method: str,
     parameters: dict[str, Any],
     result: QuantityResult,
-    tolerance: float = 1e-8,
 ) -> CivilVerificationReport:
     """Recalculate a civil quantity independently and compare its report."""
 
@@ -86,16 +84,6 @@ def verify_civil_quantity(
 
     if not isinstance(result, QuantityResult):
         raise TypeError("result must be a QuantityResult.")
-
-    if (
-        isinstance(tolerance, bool)
-        or not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        raise ValueError(
-            "Tolerance must be positive and no greater than 0.01."
-        )
 
     if not isinstance(method, str):
         raise TypeError("method must be a string.")
@@ -180,7 +168,7 @@ def verify_civil_quantity(
         raise ValueError("Independent calculation produced a non-finite result.")
 
     checks = (
-        _check_numeric("quantity", result.quantity, expected, tolerance),
+        _check_numeric("quantity", result.quantity, expected),
         _check_text("unit", result.unit, expected_unit),
         _check_text("method", result.method, method),
     )

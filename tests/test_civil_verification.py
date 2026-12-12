@@ -150,19 +150,29 @@ class CivilVerificationTests(unittest.TestCase):
                 result=None,
             )
 
-    def test_invalid_tolerance_is_rejected(self):
+    def test_caller_cannot_override_verification_tolerance(self):
         parameters = {"length_m": 5.0, "width_m": 0.3, "depth_m": 0.2}
         result = rectangular_concrete_volume(**parameters)
 
-        for tolerance in (0, -1, 0.010001, float("inf"), True):
-            with self.subTest(tolerance=tolerance):
-                with self.assertRaises(ValueError):
-                    verify_civil_quantity(
-                        "rectangular_prism",
-                        parameters,
-                        result,
-                        tolerance=tolerance,
-                    )
+        with self.assertRaises(TypeError):
+            verify_civil_quantity(
+                "rectangular_prism",
+                parameters,
+                result,
+                tolerance=0.01,
+            )
+
+    def test_small_quantity_corruption_fails_verification(self):
+        parameters = {"length_m": 5.0, "width_m": 0.3, "depth_m": 0.2}
+        result = rectangular_concrete_volume(**parameters)
+        corrupted = replace(result, quantity=result.quantity * 1.005)
+
+        report = verify_civil_quantity(
+            "rectangular_prism", parameters, corrupted
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("quantity", report.failed_checks)
 
     def test_non_finite_parameter_is_rejected(self):
         parameters = {

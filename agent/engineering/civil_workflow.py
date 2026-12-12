@@ -12,7 +12,6 @@ from agent.engineering.civil_quantities import (
     reinforcement_bar_mass,
 )
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
     ParameterSpec,
     ValidationIssue,
     ValidationReport,
@@ -86,7 +85,6 @@ CIVIL_QUANTITY_CALCULATORS: dict[str, Callable[..., QuantityResult]] = {
 def calculate_civil_quantity(
     method: str,
     parameters: dict[str, Any],
-    tolerance: float = 1e-8,
 ) -> CivilQuantityReport:
     """Validate, calculate, and independently verify a civil quantity."""
 
@@ -157,27 +155,6 @@ def calculate_civil_quantity(
                 )
             )
 
-    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
-        issues.append(
-            ValidationIssue(
-                "tolerance", "not_numeric", "Tolerance must be numeric."
-            )
-        )
-    elif not is_finite_number(tolerance):
-        issues.append(
-            ValidationIssue(
-                "tolerance", "not_finite", "Tolerance must be finite."
-            )
-        )
-    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "invalid_tolerance",
-                "Tolerance must be positive and no greater than 0.01.",
-            )
-        )
-
     validation = ValidationReport(
         valid=not issues,
         issues=tuple(issues),
@@ -201,7 +178,6 @@ def calculate_civil_quantity(
             method=method,
             parameters=parameters,
             result=result,
-            tolerance=tolerance,
         )
     except (TypeError, ValueError, ArithmeticError) as exc:
         return CivilQuantityReport(
