@@ -946,15 +946,13 @@ class FluidWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "REJECTED")
 
-    def test_invalid_tolerances_are_rejected(self):
-        for tolerance in (0, -1, 0.02, float("inf"), float("nan"), True):
-            with self.subTest(tolerance=tolerance):
-                report = calculate_fluid_quantity(
-                    "continuity",
-                    self.cases["continuity"],
-                    tolerance=tolerance,
-                )
-                self.assertEqual(report.status, "REJECTED")
+    def test_caller_cannot_override_independent_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            calculate_fluid_quantity(
+                "continuity",
+                self.cases["continuity"],
+                tolerance=0.01,
+            )
 
     def test_calculation_overflow_returns_failed_report(self):
         report = calculate_fluid_quantity(

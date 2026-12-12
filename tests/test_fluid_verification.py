@@ -1784,18 +1784,27 @@ class FluidVerificationTests(unittest.TestCase):
 
         self.assertFalse(report.passed)
 
-    def test_invalid_tolerances_are_rejected(self):
+    def test_caller_cannot_override_independent_verification_tolerance(self):
         parameters, result = self.cases["continuity"]
 
-        for tolerance in (0, -1, 0.02, float("nan"), float("inf"), True):
-            with self.subTest(tolerance=tolerance):
-                report = verify_fluid_result(
-                    "continuity",
-                    parameters,
-                    result,
-                    tolerance=tolerance,
-                )
-                self.assertFalse(report.passed)
+        with self.assertRaises(TypeError):
+            verify_fluid_result(
+                "continuity",
+                parameters,
+                result,
+                tolerance=0.01,
+            )
+
+    def test_half_percent_quantity_tampering_fails_verification(self):
+        parameters, result = self.cases["continuity"]
+        quantities = dict(result.quantities)
+        quantities["volumetric_flow_m3_s"] *= 1.005
+
+        tampered = replace(result, quantities=quantities)
+        report = verify_fluid_result("continuity", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertTrue(any(not check.passed for check in report.checks))
 
     def test_invalid_result_type_is_rejected(self):
         parameters, _ = self.cases["continuity"]

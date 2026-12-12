@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.engineering.fluid_mechanics import FluidResult
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
 
@@ -33,7 +33,6 @@ def _compare(
     name: str,
     expected: float,
     actual: Any,
-    tolerance: float,
 ) -> FluidVerificationCheck:
     """Compare one reported quantity with an independent result."""
 
@@ -53,8 +52,8 @@ def _compare(
     passed = math.isclose(
         float(actual),
         float(expected),
-        rel_tol=tolerance,
-        abs_tol=tolerance * 1e-12,
+        rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
+        abs_tol=0.0,
     )
 
     return FluidVerificationCheck(
@@ -147,7 +146,6 @@ def _failed_report(method: str, error: str) -> FluidVerificationReport:
 def _verify_pipe_network_independently(
     parameters: dict[str, Any],
     result: FluidResult,
-    tolerance: float,
 ) -> FluidVerificationReport:
     """Independently verify pipe-network energy and continuity equations."""
 
@@ -499,7 +497,6 @@ def _verify_pipe_network_independently(
                     f"node:{node_id}:fixed_head_m",
                     fixed_head,
                     heads[node_id],
-                    tolerance,
                 )
             )
 
@@ -542,7 +539,6 @@ def _verify_pipe_network_independently(
                     f"pipe:{pipe_id}:resistance",
                     resistance,
                     reported["resistance_s2_per_m5"],
-                    tolerance,
                 )
             )
 
@@ -551,7 +547,6 @@ def _verify_pipe_network_independently(
                     f"pipe:{pipe_id}:flow_rate",
                     expected_flow,
                     reported["flow_rate_m3_s"],
-                    tolerance,
                 )
             )
 
@@ -565,7 +560,6 @@ def _verify_pipe_network_independently(
                     f"pipe:{pipe_id}:energy_balance",
                     delta_head,
                     resistance * actual_flow * abs(actual_flow),
-                    tolerance,
                 )
             )
 
@@ -579,7 +573,6 @@ def _verify_pipe_network_independently(
                     f"pipe:{pipe_id}:velocity",
                     expected_velocity,
                     reported["velocity_m_s"],
-                    tolerance,
                 )
             )
 
@@ -588,7 +581,6 @@ def _verify_pipe_network_independently(
                     f"pipe:{pipe_id}:head_loss",
                     delta_head,
                     reported["head_loss_m"],
-                    tolerance,
                 )
             )
 
@@ -633,7 +625,6 @@ def _verify_pipe_network_independently(
                     f"node:{node_id}:demand",
                     expected_demand,
                     node["demand_m3_s"],
-                    tolerance,
                 )
             )
 
@@ -645,7 +636,6 @@ def _verify_pipe_network_independently(
                         f"node:{node_id}:boundary_supply",
                         outward,
                         node["boundary_supply_m3_s"],
-                        tolerance,
                     )
                 )
 
@@ -654,7 +644,6 @@ def _verify_pipe_network_independently(
                         f"node:{node_id}:continuity_residual",
                         0.0,
                         node["continuity_residual_m3_s"],
-                        tolerance,
                     )
                 )
             else:
@@ -691,7 +680,6 @@ def _verify_pipe_network_independently(
                         f"node:{node_id}:boundary_supply",
                         0.0,
                         node["boundary_supply_m3_s"],
-                        tolerance,
                     )
                 )
 
@@ -700,7 +688,7 @@ def _verify_pipe_network_independently(
                 residual_passed = (
                     is_finite_number(reported_residual)
                     and abs(reported_residual - residual)
-                    <= max(tolerance * 1e-12, 1e-15)
+                    <= 1e-15
                 )
 
                 checks.append(
@@ -732,7 +720,6 @@ def _verify_pipe_network_independently(
                 "maximum_junction_residual_m3_s",
                 maximum_residual,
                 quantities["maximum_junction_residual_m3_s"],
-                tolerance,
             )
         )
 
@@ -777,7 +764,6 @@ def verify_fluid_result(
     method: str,
     parameters: dict[str, Any],
     result: FluidResult,
-    tolerance: float = 1e-9,
 ) -> FluidVerificationReport:
     """Independently verify a fluid mechanics result."""
 
@@ -786,16 +772,6 @@ def verify_fluid_result(
 
     if not isinstance(parameters, dict):
         return _failed_report(method, "Parameters must be a dictionary.")
-
-    if (
-        not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        return _failed_report(
-            method,
-            "Tolerance must be finite, positive and no greater than 0.01.",
-        )
 
     if not isinstance(result, FluidResult):
         return _failed_report(method, "Result must be a FluidResult.")
@@ -831,7 +807,6 @@ def verify_fluid_result(
         return _verify_pipe_network_independently(
             parameters,
             result,
-            float(tolerance),
         )
 
     try:
@@ -1915,7 +1890,6 @@ def verify_fluid_result(
                         name,
                         value,
                         result.quantities.get(name),
-                        float(tolerance),
                     )
                 )
 
