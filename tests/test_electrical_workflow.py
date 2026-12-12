@@ -129,25 +129,13 @@ class ElectricalWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(report.status, "REJECTED")
 
-    def test_invalid_tolerances_are_rejected(self):
-        parameters = {"voltage_v": 12.0, "resistance_ohm": 4.0}
-
-        for tolerance in (0, -1, 0.010001, float("inf"), float("nan"), True):
-            with self.subTest(tolerance=tolerance):
-                report = calculate_electrical_quantity(
-                    "dc_resistive_circuit",
-                    parameters,
-                    tolerance=tolerance,
-                )
-                self.assertEqual(report.status, "REJECTED")
-
-    def test_maximum_tolerance_is_accepted(self):
-        report = calculate_electrical_quantity(
-            "dc_resistive_circuit",
-            {"voltage_v": 12.0, "resistance_ohm": 4.0},
-            tolerance=0.01,
-        )
-        self.assertEqual(report.status, "PASS")
+    def test_caller_cannot_supply_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            calculate_electrical_quantity(
+                "dc_resistive_circuit",
+                {"voltage_v": 12.0, "resistance_ohm": 4.0},
+                tolerance=0.01,
+            )
 
     def test_calculation_exception_returns_failed(self):
         with patch(

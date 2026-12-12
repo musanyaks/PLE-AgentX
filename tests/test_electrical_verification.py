@@ -284,38 +284,39 @@ class ElectricalVerificationTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertIn("quantity:current_a", report.failed_checks)
 
-    def test_invalid_tolerance_rejected(self):
+    def test_caller_cannot_override_verification_tolerance(self):
         parameters = {
             "voltage_v": 12.0,
             "resistance_ohm": 4.0,
         }
         result = calculate_dc_circuit(**parameters)
 
-        for tolerance in (0, -1, 0.010001, float("nan"), True):
-            with self.subTest(tolerance_type=type(tolerance).__name__):
-                with self.assertRaises(ValueError):
-                    verify_electrical_calculation(
-                        "dc_resistive_circuit",
-                        parameters,
-                        result,
-                        tolerance=tolerance,
-                    )
+        with self.assertRaises(TypeError):
+            verify_electrical_calculation(
+                "dc_resistive_circuit",
+                parameters,
+                result,
+                tolerance=0.01,
+            )
 
-    def test_maximum_allowed_tolerance_accepted(self):
+    def test_small_quantity_corruption_fails_verification(self):
         parameters = {
             "voltage_v": 12.0,
             "resistance_ohm": 4.0,
         }
-        result = calculate_dc_circuit(**parameters)
+        correct = calculate_dc_circuit(**parameters)
+        quantities = dict(correct.quantities)
+        quantities["current_a"] *= 1.005
+        tampered = replace(correct, quantities=quantities)
 
         report = verify_electrical_calculation(
             "dc_resistive_circuit",
             parameters,
-            result,
-            tolerance=0.01,
+            tampered,
         )
 
-        self.assertTrue(report.passed)
+        self.assertFalse(report.passed)
+        self.assertIn("quantity:current_a", report.failed_checks)
 
     def test_unknown_method_rejected(self):
         result = calculate_dc_circuit(12.0, 4.0)

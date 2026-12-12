@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.engineering.electrical import ElectricalResult
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
 
@@ -36,7 +36,6 @@ def _numeric_check(
     name: str,
     actual: Any,
     expected: float,
-    tolerance: float,
 ) -> ElectricalVerificationCheck:
     if not is_finite_number(actual):
         return ElectricalVerificationCheck(
@@ -49,7 +48,7 @@ def _numeric_check(
     passed = math.isclose(
         actual,
         expected,
-        rel_tol=tolerance,
+        rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
         abs_tol=0.0,
     )
 
@@ -99,7 +98,6 @@ def verify_electrical_calculation(
     method: str,
     parameters: dict[str, Any],
     result: ElectricalResult,
-    tolerance: float = 1e-8,
 ) -> ElectricalVerificationReport:
     """Independently recalculate and verify an electrical result."""
 
@@ -111,16 +109,6 @@ def verify_electrical_calculation(
 
     if not isinstance(result, ElectricalResult):
         raise TypeError("result must be an ElectricalResult.")
-
-    if (
-        isinstance(tolerance, bool)
-        or not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        raise ValueError(
-            "Tolerance must be positive and no greater than 0.01."
-        )
 
     specifications = {
         "dc_resistive_circuit": {
@@ -279,7 +267,6 @@ def verify_electrical_calculation(
                 f"quantity:{name}",
                 result.quantities.get(name),
                 expected,
-                tolerance,
             )
         )
 
