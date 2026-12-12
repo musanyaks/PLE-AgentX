@@ -661,7 +661,9 @@ def _verify_pipe_network_independently(
                 residual = outward + expected_demand
                 calculated_residuals[node_id] = residual
 
-                if abs(residual) > flow_tolerance:
+                independent_flow_tolerance = 1e-9
+
+                if abs(residual) > independent_flow_tolerance:
                     checks.append(
                         FluidVerificationCheck(
                             f"node:{node_id}:continuity",
@@ -669,7 +671,7 @@ def _verify_pipe_network_independently(
                             0.0,
                             residual,
                             abs(residual),
-                            "Junction continuity residual exceeds flow tolerance.",
+                            "Junction continuity residual exceeds the independent verification tolerance.",
                         )
                     )
                 else:
@@ -680,7 +682,7 @@ def _verify_pipe_network_independently(
                             0.0,
                             residual,
                             abs(residual),
-                            "Junction continuity satisfies the flow tolerance.",
+                            "Junction continuity satisfies the independent verification tolerance.",
                         )
                     )
 
@@ -698,7 +700,7 @@ def _verify_pipe_network_independently(
                 residual_passed = (
                     is_finite_number(reported_residual)
                     and abs(reported_residual - residual)
-                    <= max(flow_tolerance * 1e-6, tolerance * 1e-12)
+                    <= max(tolerance * 1e-12, 1e-15)
                 )
 
                 checks.append(
@@ -740,10 +742,8 @@ def _verify_pipe_network_independently(
             demands.values()
         )
 
-        global_passed = abs(global_balance) <= max(
-            flow_tolerance * len(nodes),
-            tolerance * 1e-12,
-        )
+        global_balance_tolerance = 1e-9 * len(nodes)
+        global_passed = abs(global_balance) <= global_balance_tolerance
 
         checks.append(
             FluidVerificationCheck(

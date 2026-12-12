@@ -1004,6 +1004,48 @@ class FluidWorkflowTests(unittest.TestCase):
             places=10,
         )
 
+    def test_pipe_network_loose_solver_tolerances_cannot_bypass_verification(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "J",
+                    "friction_factor": 0.02,
+                    "length_m": 50.0,
+                    "diameter_m": 0.15,
+                },
+                {
+                    "id": "P2",
+                    "start_node": "J",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                },
+            ],
+            "head_tolerance_m": 1e6,
+            "flow_tolerance_m3_s": 1e6,
+        }
+
+        report = calculate_fluid_quantity("pipe_network", parameters)
+
+        self.assertEqual(report.status, "FAILED")
+        self.assertIsNotNone(report.verification)
+        self.assertFalse(report.verification.passed)
+        continuity_check = next(
+            check
+            for check in report.verification.checks
+            if check.name == "node:J:continuity"
+        )
+        self.assertFalse(continuity_check.passed)
+        self.assertGreater(continuity_check.residual, 0.3)
+
     def test_pipe_network_passes_workflow_with_valid_verification(self):
         parameters = {
             "nodes": [
