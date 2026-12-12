@@ -146,15 +146,13 @@ class MechanicalWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(report.status, "REJECTED")
 
-    def test_invalid_tolerance_rejected(self):
-        for tolerance in (0, -1, 0.02, float("inf"), True):
-            with self.subTest(tolerance=tolerance):
-                report = calculate_mechanical_quantity(
-                    "newtons_second_law",
-                    {"mass_kg": 10, "acceleration_m_s2": 2},
-                    tolerance=tolerance,
-                )
-                self.assertEqual(report.status, "REJECTED")
+    def test_caller_cannot_supply_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            calculate_mechanical_quantity(
+                "newtons_second_law",
+                {"mass_kg": 10, "acceleration_m_s2": 2},
+                tolerance=0.01,
+            )
 
     def test_independent_verification_failure_blocks_pass(self):
         failed_verification = MechanicalVerificationReport(

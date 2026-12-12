@@ -453,10 +453,6 @@ TOOLS = [
             "description": "Method-specific mechanical inputs in SI units.",
             "additionalProperties": {"type": "number"},
         },
-        tolerance={
-            "type": "number",
-            "description": "Optional verification tolerance; maximum 0.01.",
-        },
     ),
     tool(
         "calculate_fluid_quantity",
@@ -2265,7 +2261,6 @@ class Agent:
     """Calculate and independently verify a mechanical quantity."""
     method = args.pop("method", None)
     parameters = args.pop("parameters", None)
-    tolerance = args.pop("tolerance", 1e-8)
 
     if args:
       raise ValueError(
@@ -2275,7 +2270,6 @@ class Agent:
     report = calculate_mechanical_quantity(
         method=method,
         parameters=parameters,
-        tolerance=tolerance,
     )
     return json.dumps(asdict(report), indent=2, allow_nan=False)
 

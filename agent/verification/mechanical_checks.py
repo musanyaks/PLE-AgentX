@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.engineering.mechanical import MechanicalResult
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
 
@@ -36,7 +36,6 @@ def _numeric_check(
     name: str,
     actual: Any,
     expected: float,
-    tolerance: float,
 ) -> MechanicalVerificationCheck:
     if not is_finite_number(actual):
         return MechanicalVerificationCheck(
@@ -51,7 +50,7 @@ def _numeric_check(
         passed = math.isclose(
             actual,
             expected,
-            rel_tol=tolerance,
+            rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
             abs_tol=0.0,
         )
     except (ArithmeticError, TypeError, ValueError):
@@ -106,7 +105,6 @@ def verify_mechanical_calculation(
     method: str,
     parameters: dict[str, Any],
     result: MechanicalResult,
-    tolerance: float = 1e-8,
 ) -> MechanicalVerificationReport:
     """Independently recalculate and verify a mechanical result."""
 
@@ -118,16 +116,6 @@ def verify_mechanical_calculation(
 
     if not isinstance(result, MechanicalResult):
         raise TypeError("result must be a MechanicalResult.")
-
-    if (
-        isinstance(tolerance, bool)
-        or not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        raise ValueError(
-            "Tolerance must be positive and no greater than 0.01."
-        )
 
     specifications = {
         "newtons_second_law": {
@@ -329,7 +317,6 @@ def verify_mechanical_calculation(
                 f"quantity:{name}",
                 result.quantities.get(name),
                 expected,
-                tolerance,
             )
         )
 

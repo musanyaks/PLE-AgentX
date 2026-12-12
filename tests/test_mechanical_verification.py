@@ -192,16 +192,27 @@ class MechanicalVerificationTests(unittest.TestCase):
                 self.cases[0][2],
             )
 
-    def test_invalid_tolerance_rejected(self):
-        for tolerance in (0, -1, 0.02, float("inf"), True):
-            with self.subTest(tolerance=tolerance):
-                with self.assertRaises(ValueError):
-                    verify_mechanical_calculation(
-                        self.cases[0][0],
-                        self.cases[0][1],
-                        self.cases[0][2],
-                        tolerance=tolerance,
-                    )
+    def test_caller_cannot_override_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            verify_mechanical_calculation(
+                self.cases[0][0],
+                self.cases[0][1],
+                self.cases[0][2],
+                tolerance=0.01,
+            )
+
+    def test_small_quantity_corruption_fails_verification(self):
+        method, parameters, result = self.cases[0]
+        quantities = dict(result.quantities)
+        quantities["force_n"] *= 1.005
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_mechanical_calculation(
+            method, parameters, tampered
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("quantity:force_n", report.failed_checks)
 
     def test_wrong_result_type_rejected(self):
         with self.assertRaises(TypeError):

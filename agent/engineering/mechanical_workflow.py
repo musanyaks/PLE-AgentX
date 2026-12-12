@@ -13,7 +13,6 @@ from agent.engineering.mechanical import (
     calculate_work_done,
 )
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
     ParameterSpec,
     ValidationIssue,
     ValidationReport,
@@ -113,7 +112,6 @@ def _rejected(
 def calculate_mechanical_quantity(
     method: str,
     parameters: dict[str, Any],
-    tolerance: float = 1e-8,
 ) -> MechanicalQualityReport:
     """Validate, calculate and independently verify a mechanical result."""
 
@@ -168,33 +166,6 @@ def calculate_mechanical_quantity(
                 )
             )
 
-    if isinstance(tolerance, bool) or not isinstance(
-        tolerance, (int, float)
-    ):
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "not_numeric",
-                "Tolerance must be numeric.",
-            )
-        )
-    elif not is_finite_number(tolerance):
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "not_finite",
-                "Tolerance must be finite.",
-            )
-        )
-    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "invalid_tolerance",
-                "Tolerance must be positive and no greater than 0.01.",
-            )
-        )
-
     validation = ValidationReport(
         valid=not issues,
         issues=tuple(issues),
@@ -226,7 +197,6 @@ def calculate_mechanical_quantity(
             method=method,
             parameters=verification_parameters,
             result=result,
-            tolerance=tolerance,
         )
     except (TypeError, ValueError, ArithmeticError) as exc:
         return MechanicalQualityReport(
