@@ -287,7 +287,6 @@ def design_rectangular_beam(
             verification = verify_rectangular_beam_design(
                 parameters=parameters,
                 design_report=report,
-                tolerance=tolerance,
             )
         except (TypeError, ValueError, ArithmeticError) as exc:
             return replace(

@@ -6,7 +6,7 @@ import math
 from agent.engineering.beam import BeamResult
 from agent.engineering.validation import (
     is_finite_number,
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
 )
 
 
@@ -35,7 +35,6 @@ def verify_simply_supported_udl(
     elastic_modulus_pa: float,
     second_moment_area_m4: float,
     result: BeamResult,
-    tolerance: float = 1e-8,
 ) -> BeamVerificationReport:
     """Verify beam results against independently calculated theory."""
 
@@ -47,7 +46,6 @@ def verify_simply_supported_udl(
         "udl_n_per_m": udl_n_per_m,
         "elastic_modulus_pa": elastic_modulus_pa,
         "second_moment_area_m4": second_moment_area_m4,
-        "tolerance": tolerance,
     }
 
     for name, value in inputs.items():
@@ -65,11 +63,6 @@ def verify_simply_supported_udl(
 
     if udl_n_per_m < 0:
         raise ValueError("UDL cannot be negative.")
-
-    if tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
-        raise ValueError(
-            "Tolerance must be positive and no greater than 0.01."
-        )
 
     try:
         total_load = udl_n_per_m * span_m
@@ -125,7 +118,12 @@ def verify_simply_supported_udl(
 
         if actual_is_valid:
             residual = abs(actual - expected)
-            passed = math.isclose(actual, expected, rel_tol=tolerance, abs_tol=0.0)
+            passed = math.isclose(
+                actual,
+                expected,
+                rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
+                abs_tol=0.0,
+            )
             actual_value = float(actual)
         else:
             residual = math.inf

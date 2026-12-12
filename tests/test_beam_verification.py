@@ -16,11 +16,10 @@ class BeamVerificationTests(unittest.TestCase):
         }
         self.result = simply_supported_udl(**self.inputs)
 
-    def verify(self, result, tolerance=1e-8):
+    def verify(self, result):
         return verify_simply_supported_udl(
             **self.inputs,
             result=result,
-            tolerance=tolerance,
         )
 
     def test_correct_result_passes(self):
@@ -28,20 +27,32 @@ class BeamVerificationTests(unittest.TestCase):
         self.assertTrue(report.passed)
         self.assertEqual(len(report.failed_checks), 0)
 
-    def test_maximum_tolerance_is_accepted(self):
-        report = self.verify(self.result, tolerance=0.01)
-        self.assertTrue(report.passed)
+    def test_caller_cannot_override_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            verify_simply_supported_udl(
+                **self.inputs,
+                result=self.result,
+                tolerance=0.01,
+            )
 
-    def test_tolerance_above_maximum_is_rejected(self):
-        with self.assertRaises(ValueError):
-            self.verify(self.result, tolerance=0.010001)
+    def test_small_relative_result_corruption_is_detected(self):
+        incorrect = replace(
+            self.result,
+            maximum_moment_nm=self.result.maximum_moment_nm * 1.005,
+        )
+        report = self.verify(incorrect)
+        self.assertFalse(report.passed)
+        self.assertIn(
+            "maximum_moment",
+            {check.name for check in report.failed_checks},
+        )
 
     def test_small_absolute_deflection_error_is_detected(self):
         incorrect = replace(
             self.result,
             maximum_deflection_m=self.result.maximum_deflection_m + 0.005,
         )
-        report = self.verify(incorrect, tolerance=0.01)
+        report = self.verify(incorrect)
 
         self.assertFalse(report.passed)
         self.assertIn(
@@ -60,7 +71,6 @@ class BeamVerificationTests(unittest.TestCase):
         report = verify_simply_supported_udl(
             **zero_load_inputs,
             result=incorrect,
-            tolerance=0.01,
         )
 
         self.assertFalse(report.passed)
@@ -104,14 +114,6 @@ class BeamVerificationTests(unittest.TestCase):
                 elastic_modulus_pa=200e9,
                 second_moment_area_m4=8e-5,
                 result=self.result,
-            )
-
-    def test_invalid_tolerance_rejected(self):
-        with self.assertRaises(ValueError):
-            verify_simply_supported_udl(
-                **self.inputs,
-                result=self.result,
-                tolerance=0,
             )
 
     def test_invalid_result_type_rejected(self):

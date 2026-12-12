@@ -126,7 +126,6 @@ def analyze_beam_with_quality_control(
             elastic_modulus_pa=parameters["elastic_modulus_pa"],
             second_moment_area_m4=parameters["second_moment_area_m4"],
             result=result,
-            tolerance=tolerance,
         )
     except (TypeError, ValueError, OverflowError) as exc:
         return BeamQualityReport(

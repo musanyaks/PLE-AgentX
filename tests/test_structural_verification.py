@@ -79,7 +79,6 @@ class TestStructuralVerification(unittest.TestCase):
         result = verify_rectangular_beam_design(
             self.parameters,
             report,
-            tolerance=0.01,
         )
 
         self.assertFalse(result.passed)
@@ -97,7 +96,6 @@ class TestStructuralVerification(unittest.TestCase):
         result = verify_rectangular_beam_design(
             parameters,
             report,
-            tolerance=0.01,
         )
 
         self.assertFalse(result.passed)
@@ -339,29 +337,25 @@ class TestStructuralVerification(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify(parameters=parameters)
 
-    def test_invalid_tolerance_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_caller_cannot_override_verification_tolerance(self):
+        with self.assertRaises(TypeError):
             verify_rectangular_beam_design(
                 self.parameters,
                 self.report,
-                tolerance=0,
+                tolerance=0.01,
             )
 
-    def test_maximum_tolerance_is_accepted(self):
+    def test_half_percent_report_corruption_is_detected(self):
+        corrupted = replace(
+            self.report,
+            area_m2=self.report.area_m2 * 1.005,
+        )
         result = verify_rectangular_beam_design(
             self.parameters,
-            self.report,
-            tolerance=0.01,
+            corrupted,
         )
-        self.assertTrue(result.passed)
-
-    def test_tolerance_above_maximum_is_rejected(self):
-        with self.assertRaises(ValueError):
-            verify_rectangular_beam_design(
-                self.parameters,
-                self.report,
-                tolerance=0.010001,
-            )
+        self.assertFalse(result.passed)
+        self.assertIn("area_m2", {c.name for c in result.failed_checks})
 
     def test_failed_beam_verification_is_rejected(self):
         analysis = replace(

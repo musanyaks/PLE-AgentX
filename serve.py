@@ -321,10 +321,6 @@ TOOLS = [
             "type": "number",
             "description": "Second moment of area in m^4.",
         },
-        tolerance={
-            "type": "number",
-            "description": "Optional verification tolerance; defaults to 1e-8.",
-        },
     ),
     tool(
         "design_rectangular_beam",
@@ -370,10 +366,6 @@ TOOLS = [
         allowable_deflection_m={
             "type": "number",
             "description": "Optional allowable maximum deflection in metres.",
-        },
-        tolerance={
-            "type": "number",
-            "description": "Optional verification tolerance; defaults to 1e-8.",
         },
     ),
     tool(
@@ -2214,18 +2206,12 @@ class Agent:
     """Run beam analysis and return its complete quality-control report.
 
     Args:
-      **args: Beam parameters in SI units and optional verification tolerance.
+      **args: Beam parameters in SI units.
 
     Returns:
       JSON containing validation, calculation, and verification results.
     """
-    parameters = dict(args)
-    tolerance = parameters.pop("tolerance", 1e-8)
-
-    report = analyze_beam_with_quality_control(
-        parameters=parameters,
-        tolerance=tolerance,
-    )
+    report = analyze_beam_with_quality_control(parameters=dict(args))
 
     return json.dumps(
         asdict(report),
@@ -2237,20 +2223,14 @@ class Agent:
     """Run simplified rectangular beam design checks.
 
     Args:
-      **args: Rectangular beam parameters in SI units, optional deflection
-        limit, and optional verification tolerance.
+      **args: Rectangular beam parameters in SI units and optional
+        deflection limit.
 
     Returns:
       JSON containing validation, analysis, stress, utilization, and
       serviceability results.
     """
-    parameters = dict(args)
-    tolerance = parameters.pop("tolerance", 1e-8)
-
-    report = design_rectangular_beam(
-        parameters=parameters,
-        tolerance=tolerance,
-    )
+    report = design_rectangular_beam(parameters=dict(args))
 
     return json.dumps(
         asdict(report),

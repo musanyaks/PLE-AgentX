@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.engineering.validation import (
     is_finite_number,
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
 )
 
 
@@ -36,7 +36,6 @@ class StructuralVerificationReport:
 def verify_rectangular_beam_design(
     parameters: dict[str, Any],
     design_report: Any,
-    tolerance: float = 1e-8,
 ) -> StructuralVerificationReport:
     """Independently verify rectangular beam geometry and design checks.
 
@@ -99,16 +98,6 @@ def verify_rectangular_beam_design(
 
     if limit is not None and limit <= 0:
         raise ValueError("allowable_deflection_m must be positive.")
-
-    if (
-        isinstance(tolerance, bool)
-        or not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        raise ValueError(
-            "tolerance must be finite, positive, and no greater than 0.01."
-        )
 
     if getattr(design_report.validation, "valid", False) is not True:
         raise ValueError("Design report input validation is not valid.")
@@ -300,7 +289,7 @@ def verify_rectangular_beam_design(
             passed = math.isclose(
                 actual_value,
                 expected,
-                rel_tol=tolerance,
+                rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
                 abs_tol=0.0,
             )
             difference = abs(actual_value - expected)

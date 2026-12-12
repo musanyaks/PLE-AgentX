@@ -8,6 +8,7 @@ from agent.engineering.units import UNITS
 
 
 MAX_VERIFICATION_TOLERANCE = 1e-2
+INDEPENDENT_VERIFICATION_REL_TOLERANCE = 1e-8
 
 
 @dataclass(frozen=True)
