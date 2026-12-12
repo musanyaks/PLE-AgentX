@@ -966,6 +966,44 @@ class FluidWorkflowTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertIsNotNone(report.error)
 
+    def test_pipe_network_passes_real_independent_verification(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+            ],
+        }
+
+        report = calculate_fluid_quantity("pipe_network", parameters)
+
+        self.assertEqual(report.status, "PASS", report.error)
+        self.assertTrue(report.validation.valid)
+        self.assertIsNotNone(report.result)
+        self.assertIsNotNone(report.verification)
+        self.assertTrue(report.verification.passed, report.verification.error)
+        self.assertTrue(report.verification.checks)
+        self.assertTrue(
+            all(check.passed for check in report.verification.checks)
+        )
+
+        pipe = report.result.quantities["pipes"][0]
+        self.assertAlmostEqual(
+            pipe["flow_rate_m3_s"],
+            0.047925137654,
+            places=10,
+        )
+
     def test_pipe_network_passes_workflow_with_valid_verification(self):
         parameters = {
             "nodes": [
