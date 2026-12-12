@@ -701,10 +701,7 @@ TOOLS = [
                 ]
             },
         },
-        tolerance={
-            "type": "number",
-            "description": "Optional verification tolerance; maximum 0.01.",
-        },
+
     ),
 ]
 MCP_TOOLS = [
@@ -2297,8 +2294,6 @@ class Agent:
     """Calculate and independently verify a thermodynamics quantity."""
     method = args.pop("method", None)
     parameters = args.pop("parameters", None)
-    tolerance = args.pop("tolerance", 1e-8)
-
     if args:
       raise ValueError(
           "Unexpected top-level arguments: " + ", ".join(sorted(args))
@@ -2307,7 +2302,6 @@ class Agent:
     report = calculate_thermodynamics_quantity(
         method=method,
         parameters=parameters,
-        tolerance=tolerance,
     )
     return json.dumps(asdict(report), indent=2, allow_nan=False)
 

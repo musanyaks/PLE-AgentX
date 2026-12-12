@@ -13,7 +13,6 @@ from agent.engineering.thermodynamics import (
     calculate_thermal_resistance,
 )
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
     ParameterSpec,
     ValidationIssue,
     ValidationReport,
@@ -161,7 +160,6 @@ def _rejected(
 def calculate_thermodynamics_quantity(
     method: str,
     parameters: dict[str, Any],
-    tolerance: float = 1e-8,
 ) -> ThermodynamicsQualityReport:
     """Validate, calculate and independently verify a thermodynamics result."""
 
@@ -246,32 +244,6 @@ def calculate_thermodynamics_quantity(
                 )
             )
 
-    # Validate the independent-verification tolerance.
-    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "not_numeric",
-                "Tolerance must be numeric.",
-            )
-        )
-    elif not is_finite_number(tolerance):
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "not_finite",
-                "Tolerance must be finite.",
-            )
-        )
-    elif tolerance <= 0 or tolerance > MAX_VERIFICATION_TOLERANCE:
-        issues.append(
-            ValidationIssue(
-                "tolerance",
-                "invalid_tolerance",
-                "Tolerance must be positive and no greater than 0.01.",
-            )
-        )
-
     validation = ValidationReport(
         valid=not issues,
         issues=tuple(issues),
@@ -303,7 +275,6 @@ def calculate_thermodynamics_quantity(
             method=method,
             parameters=effective_parameters,
             result=result,
-            tolerance=tolerance,
         )
     except (TypeError, ValueError, ArithmeticError, OverflowError) as exc:
         return ThermodynamicsQualityReport(

@@ -6,7 +6,7 @@ from typing import Any
 
 from agent.engineering.thermodynamics import ThermodynamicsResult
 from agent.engineering.validation import (
-    MAX_VERIFICATION_TOLERANCE,
+    INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
 
@@ -87,7 +87,6 @@ def _compare(
     name: str,
     expected: float,
     actual: Any,
-    tolerance: float,
 ) -> ThermodynamicsVerificationCheck:
     """Compare a reported numeric quantity against an independent value."""
 
@@ -112,8 +111,8 @@ def _compare(
         passed = math.isclose(
             actual_float,
             expected_float,
-            rel_tol=tolerance,
-            abs_tol=tolerance * 1e-12,
+            rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
+            abs_tol=0.0,
         )
     except (OverflowError, TypeError, ValueError):
         residual = None
@@ -168,7 +167,6 @@ def verify_thermodynamics_result(
     method: str,
     parameters: dict[str, Any],
     result: ThermodynamicsResult,
-    tolerance: float = 1e-9,
 ) -> ThermodynamicsVerificationReport:
     """Independently recompute and verify a thermodynamics result."""
 
@@ -177,16 +175,6 @@ def verify_thermodynamics_result(
 
     if not isinstance(parameters, dict):
         return _failed_report(method, "Parameters must be a dictionary.")
-
-    if (
-        not is_finite_number(tolerance)
-        or tolerance <= 0
-        or tolerance > MAX_VERIFICATION_TOLERANCE
-    ):
-        return _failed_report(
-            method,
-            "Tolerance must be finite, positive and no greater than 0.01.",
-        )
 
     if not isinstance(result, ThermodynamicsResult):
         return _failed_report(
@@ -483,7 +471,6 @@ def verify_thermodynamics_result(
                     name,
                     expected_value,
                     result.quantities[name],
-                    float(tolerance),
                 )
             )
 

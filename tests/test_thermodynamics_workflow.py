@@ -359,26 +359,13 @@ class ThermodynamicsWorkflowTests(unittest.TestCase):
 
         self.assertEqual(report.status, "PASS")
 
-    def test_invalid_tolerances_are_rejected(self):
-        invalid_tolerances = (
-            True,
-            "0.001",
-            float("nan"),
-            float("inf"),
-            0,
-            -1,
-            0.0101,
-        )
-
-        for tolerance in invalid_tolerances:
-            with self.subTest(tolerance=tolerance):
-                report = calculate_thermodynamics_quantity(
-                    "sensible_heat",
-                    VALID_CASES["sensible_heat"],
-                    tolerance=tolerance,
-                )
-
-                self.assertEqual(report.status, "REJECTED")
+    def test_caller_cannot_override_verification_tolerance(self):
+        with self.assertRaises(TypeError):
+            calculate_thermodynamics_quantity(
+                "sensible_heat",
+                VALID_CASES["sensible_heat"],
+                tolerance=0.01,
+            )
 
     def test_rejected_input_never_calls_calculator(self):
         parameters = dict(VALID_CASES["sensible_heat"])

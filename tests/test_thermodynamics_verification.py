@@ -263,28 +263,34 @@ class ThermodynamicsVerificationTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertIn("parameters", report.error)
 
-    def test_invalid_tolerances_are_rejected(self):
+    def test_caller_cannot_override_verification_tolerance(self):
         parameters, result = build_result("convection")
 
-        for tolerance in (
-            0,
-            -1,
-            True,
-            float("nan"),
-            float("inf"),
-            0.010001,
-            None,
-        ):
-            with self.subTest(tolerance=tolerance):
-                report = verify_thermodynamics_result(
-                    "convection",
-                    parameters,
-                    result,
-                    tolerance=tolerance,
-                )
+        with self.assertRaises(TypeError):
+            verify_thermodynamics_result(
+                "convection",
+                parameters,
+                result,
+                tolerance=0.01,
+            )
 
-                self.assertFalse(report.passed)
-                self.assertIn("Tolerance", report.error)
+    def test_half_percent_tampering_is_rejected(self):
+        parameters, result = build_result("sensible_heat")
+        quantities = dict(result.quantities)
+        quantities["heat_transfer_j"] *= 1.005
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_thermodynamics_result(
+            "sensible_heat",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn(
+            "heat_transfer_j",
+            [check.name for check in report.checks if not check.passed],
+        )
 
     def test_non_dictionary_parameters_are_rejected(self):
         _, result = build_result("convection")
