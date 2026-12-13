@@ -35,7 +35,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, and thermodynamics calculation foundations are implemented and integrated into the agent. Fluid capabilities include combined major and minor pipe head-loss calculations and complete pipe-network flow-distribution solving, supported by independent verification. Core engineering workflows and regression tests are established. Further engineering capabilities, agent reliability improvements, and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, thermodynamics, and engineering materials calculation foundations are implemented and integrated into the agent. Fluid capabilities include combined major and minor pipe head-loss calculations and complete pipe-network flow-distribution solving, supported by independent verification. Core engineering workflows and regression tests are established. Further engineering capabilities, agent reliability improvements, and official competition evaluation remain in progress.
 
 ---
 
@@ -302,6 +302,35 @@ The fluid workflows use SI units and independently verify calculated quantities 
 
 The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement. Pipe-network analysis solves steady-state flow distribution under the stated fixed-friction-factor and boundary-head assumptions. Transient-flow analysis, cavitation analysis, pump and turbine integration, automatic friction-factor iteration, and hydraulic-code compliance are not yet implemented.
 
+
+### 6. Engineering Materials and Properties
+
+Implemented modules:
+
+- `agent/engineering/materials.py`
+- `agent/engineering/materials_workflow.py`
+- `agent/verification/materials_checks.py`
+
+The materials module derives the following properties from caller-supplied SI inputs:
+
+| Property | Relationship |
+|---|---|
+| Shear modulus | $G=E/[2(1+\nu)]$ |
+| Bulk modulus | $K=E/[3(1-2\nu)]$ |
+| Thermal diffusivity | $\alpha=k/(\rho c_p)$ |
+| Specific weight | $\gamma=\rho g$ |
+
+Required inputs are density, Young's modulus, Poisson's ratio, thermal conductivity, specific heat capacity, and gravitational acceleration.
+
+**Model conventions and assumptions**
+
+- The elastic relationships assume a homogeneous, isotropic, linear-elastic material.
+- Poisson's ratio must satisfy the strict isotropic stability interval $-1<\nu<0.5$.
+- All inputs and outputs use SI units.
+- The workflow validates inputs and independently verifies supplied inputs, derived quantities, units, method, and assumptions before returning `PASS`.
+- Material properties must be supplied by the caller. The module does not infer material identity or provide an authoritative material-property catalogue.
+- These calculations do not replace material testing, applicable design codes, or professional engineering judgement.
+
 ---
 
 ## Verification and Quality Control
@@ -386,7 +415,9 @@ PLE-AgentX/
 │   │   ├── mechanical.py
 │   │   ├── mechanical_workflow.py
 │   │   ├── fluid_mechanics.py
-│   │   └── fluid_workflow.py
+│   │   ├── fluid_workflow.py
+│   │   ├── materials.py
+│   │   └── materials_workflow.py
 │   │
 │   └── verification/
 │       ├── __init__.py
@@ -395,7 +426,8 @@ PLE-AgentX/
 │       ├── civil_checks.py
 │       ├── electrical_checks.py
 │       ├── mechanical_checks.py
-│       └── fluid_checks.py
+│       ├── fluid_checks.py
+│       └── materials_checks.py
 │
 ├── tests/
 │   ├── test_agent_loop.py
@@ -416,6 +448,9 @@ PLE-AgentX/
 │   ├── test_mechanical.py
 │   ├── test_mechanical_verification.py
 │   ├── test_mechanical_workflow.py
+│   ├── test_materials.py
+│   ├── test_materials_verification.py
+│   ├── test_materials_workflow.py
 │   ├── test_orchestration.py
 │   ├── test_structural_design.py
 │   ├── test_structural_verification.py
@@ -490,6 +525,7 @@ The automated tests cover:
 - Electrical calculations and verification
 - Mechanical calculations and verification
 - Fluid mechanics calculations and verification
+- Engineering materials calculations and independent verification
 - Engineering workflow behaviour
 - Agent tool registration and execution
 - Orchestration behaviour
@@ -533,8 +569,10 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Fluid mechanics calculations | Implemented |
 | Fluid independent verification | Implemented |
 | Pipe-network analysis and flow-distribution solving | Implemented |
+| Engineering materials calculations | Implemented |
+| Engineering materials independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 824 passing |
+| Automated regression tests | 941 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -567,7 +605,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 - [ ] HVAC engineering.
 - [ ] Pump and piping calculations.
 - [ ] Expanded structural analysis.
-- [ ] Engineering materials and properties.
+- [x] Engineering materials and properties.
 - [ ] Additional numerical methods.
 
 ### Phase 4 — Agent intelligence and reliability

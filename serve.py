@@ -54,6 +54,7 @@ from agent.engineering.electrical_workflow import calculate_electrical_quantity
 from agent.engineering.mechanical_workflow import calculate_mechanical_quantity
 from agent.engineering.fluid_workflow import calculate_fluid_quantity
 from agent.engineering.thermodynamics_workflow import calculate_thermodynamics_quantity
+from agent.engineering.materials_workflow import calculate_material_properties
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -699,6 +700,49 @@ TOOLS = [
         },
 
     ),
+    tool(
+        "calculate_material_properties",
+        "Calculate and independently verify derived engineering material "
+        "properties from caller-supplied SI inputs. Requires density in kg/m^3, "
+        "Young's modulus in Pa, Poisson's ratio (strictly between -1 and 0.5), "
+        "thermal conductivity in W/(m K), specific heat capacity in J/(kg K), "
+        "and gravitational acceleration in m/s^2. Returns shear modulus, bulk "
+        "modulus, thermal diffusivity, specific weight, assumptions, and "
+        "independent verification. Supply actual material properties; this "
+        "tool does not infer or look up material catalogue values.",
+        ["parameters"],
+        parameters={
+            "type": "object",
+            "description": "Exactly six required SI material-property inputs.",
+            "properties": {
+                "density_kg_m3": {"type": "number", "exclusiveMinimum": 0},
+                "youngs_modulus_pa": {"type": "number", "exclusiveMinimum": 0},
+                "poissons_ratio": {
+                    "type": "number",
+                    "exclusiveMinimum": -1,
+                    "exclusiveMaximum": 0.5,
+                },
+                "thermal_conductivity_w_m_k": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                },
+                "specific_heat_capacity_j_kg_k": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                },
+                "gravity_m_s2": {"type": "number", "exclusiveMinimum": 0},
+            },
+            "required": [
+                "density_kg_m3",
+                "youngs_modulus_pa",
+                "poissons_ratio",
+                "thermal_conductivity_w_m_k",
+                "specific_heat_capacity_j_kg_k",
+                "gravity_m_s2",
+            ],
+            "additionalProperties": False,
+        },
+    ),
 ]
 MCP_TOOLS = [
     tool(
@@ -1294,6 +1338,7 @@ class Agent:
       "calculate_mechanical_quantity",
       "calculate_fluid_quantity",
       "calculate_thermodynamics_quantity",
+      "calculate_material_properties",
   })
 
   def record_engineering_outcome(
@@ -2132,6 +2177,7 @@ class Agent:
           "calculate_mechanical_quantity": self.calculate_mechanical_quantity,
           "calculate_fluid_quantity": self.calculate_fluid_quantity,
           "calculate_thermodynamics_quantity": self.calculate_thermodynamics_quantity,
+          "calculate_material_properties": self.calculate_material_properties,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -2410,6 +2456,17 @@ class Agent:
         method=method,
         parameters=parameters,
     )
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def calculate_material_properties(self, **args: Any) -> str:
+    """Calculate and independently verify engineering material properties."""
+    parameters = args.pop("parameters", None)
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = calculate_material_properties(parameters=parameters)
     return json.dumps(asdict(report), indent=2, allow_nan=False)
 
   def path(self, path: str) -> str:

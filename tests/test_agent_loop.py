@@ -591,6 +591,96 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.final_message, result)
 
 
+    def test_materials_tool_schema_is_strict(self):
+        definition = next(
+            item["function"]
+            for item in serve.TOOLS
+            if item.get("function", {}).get("name")
+            == "calculate_material_properties"
+        )
+        parameters = definition["parameters"]
+        properties = parameters["properties"]["parameters"]
+
+        expected = {
+            "density_kg_m3",
+            "youngs_modulus_pa",
+            "poissons_ratio",
+            "thermal_conductivity_w_m_k",
+            "specific_heat_capacity_j_kg_k",
+            "gravity_m_s2",
+        }
+        self.assertEqual(parameters["required"], ["parameters"])
+        self.assertEqual(set(properties["required"]), expected)
+        self.assertEqual(set(properties["properties"]), expected)
+        self.assertIs(properties["additionalProperties"], False)
+        self.assertEqual(
+            properties["properties"]["poissons_ratio"]["exclusiveMinimum"],
+            -1,
+        )
+        self.assertEqual(
+            properties["properties"]["poissons_ratio"]["exclusiveMaximum"],
+            0.5,
+        )
+        self.assertIn(
+            "calculate_material_properties",
+            serve.Agent.ENGINEERING_CALCULATION_TOOLS,
+        )
+
+    async def test_materials_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = (
+            "Derive and independently verify the engineering properties "
+            "from the supplied material data."
+        )
+        agent = serve.Agent(session)
+
+        parameters = {
+            "density_kg_m3": 7850.0,
+            "youngs_modulus_pa": 200e9,
+            "poissons_ratio": 0.3,
+            "thermal_conductivity_w_m_k": 50.0,
+            "specific_heat_capacity_j_kg_k": 500.0,
+            "gravity_m_s2": 9.80665,
+        }
+        tool_reply = make_tool_reply(
+            "calculate_material_properties",
+            {"parameters": parameters},
+            "call_materials_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The material properties were derived and passed independent "
+            "verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+        result = await agent.run()
+
+        self.assertEqual(agent.complete.await_count, 2)
+        tool_messages = [
+            message
+            for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(
+            tool_messages[0]["tool_call_id"],
+            "call_materials_1",
+        )
+
+        report = json.loads(tool_messages[0]["content"])
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(report["verification"]["passed"])
+        self.assertAlmostEqual(
+            report["result"]["quantities"]["shear_modulus_pa"],
+            200e9 / 2.6,
+        )
+        self.assertEqual(session.final_message, result)
+        self.assertEqual(result, final_reply.text)
+
+
     async def test_unexpected_tool_exception_is_returned_to_model(self):
         session = FakeSession()
         agent = serve.Agent(session)
