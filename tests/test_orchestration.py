@@ -105,6 +105,110 @@ class ReplyAssemblyTests(unittest.TestCase):
             "convert_engineering_units",
         )
 
+    def test_fragmented_tool_name_is_reassembled(self):
+        reply = serve.Reply()
+
+        reply.add_call(
+            make_delta(0, "call_1", "calculate_civil_", '{"operation":')
+        )
+        reply.add_call(
+            make_delta(0, "call_1", "quantity", '"concrete"}')
+        )
+
+        self.assertEqual(len(reply.calls), 1)
+        self.assertEqual(
+            reply.calls[0]["name"],
+            "calculate_civil_quantity",
+        )
+        self.assertEqual(
+            json.loads(reply.calls[0]["arguments"]),
+            {"operation": "concrete"},
+        )
+
+    def test_cumulative_tool_name_updates_are_not_duplicated(self):
+        reply = serve.Reply()
+
+        reply.add_call(
+            make_delta(0, "call_1", "calculate_civil_", '{"operation":')
+        )
+        reply.add_call(
+            make_delta(
+                0,
+                "call_1",
+                "calculate_civil_quantity",
+                '"concrete"}',
+            )
+        )
+
+        self.assertEqual(len(reply.calls), 1)
+        self.assertEqual(
+            reply.calls[0]["name"],
+            "calculate_civil_quantity",
+        )
+
+    def test_indexed_tool_name_fragments_survive_complete_arguments(self):
+        reply = serve.Reply()
+
+        reply.add_call(
+            make_delta(
+                0,
+                None,
+                "calculate_civil_",
+                '{"operation": "concrete"}',
+            )
+        )
+        reply.add_call(
+            make_delta(0, None, "quantity", "")
+        )
+
+        self.assertEqual(len(reply.calls), 1)
+        self.assertEqual(
+            reply.calls[0]["name"],
+            "calculate_civil_quantity",
+        )
+        self.assertEqual(
+            json.loads(reply.calls[0]["arguments"]),
+            {"operation": "concrete"},
+        )
+
+    def test_fragmented_tool_name_without_index_or_id(self):
+        reply = serve.Reply()
+
+        reply.add_call(
+            make_delta(None, None, "calculate_civil_", '{"operation":')
+        )
+        reply.add_call(
+            make_delta(None, None, "quantity", '"concrete"}')
+        )
+
+        self.assertEqual(len(reply.calls), 1)
+        self.assertEqual(
+            reply.calls[0]["name"],
+            "calculate_civil_quantity",
+        )
+        self.assertEqual(
+            json.loads(reply.calls[0]["arguments"]),
+            {"operation": "concrete"},
+        )
+
+    def test_distinct_calls_without_index_or_id_remain_separate(self):
+        reply = serve.Reply()
+
+        reply.add_call(
+            make_delta(None, None, "tool_one", '{"value": 1}')
+        )
+        reply.add_call(
+            make_delta(None, None, "tool_two", '{"value": 2}')
+        )
+
+        self.assertEqual(len(reply.calls), 2)
+        self.assertEqual(reply.calls[0]["name"], "tool_one")
+        self.assertEqual(reply.calls[1]["name"], "tool_two")
+        self.assertEqual(
+            json.loads(reply.calls[1]["arguments"]),
+            {"value": 2},
+        )
+
     def test_fragmented_arguments_are_reassembled(self):
         reply = serve.Reply()
 

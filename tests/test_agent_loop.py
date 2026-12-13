@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import serve
@@ -245,18 +246,35 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         )
         agent = serve.Agent(session)
 
-        tool_reply = make_tool_reply(
-            "calculate_civil_quantity",
-            {
-                "method": "rectangular_prism",
-                "parameters": {
-                    "length_m": 5.0,
-                    "width_m": 0.3,
-                    "depth_m": 0.2,
-                },
-            },
-            "call_civil_quantity_1",
+        tool_reply = serve.Reply()
+        tool_reply.add_call(
+            SimpleNamespace(
+                index=0,
+                id="call_civil_quantity_1",
+                function=SimpleNamespace(
+                    name="calculate_civil_",
+                    arguments='{"method":"rectangular_prism",',
+                    model_extra={},
+                ),
+                model_extra={},
+            )
         )
+        tool_reply.add_call(
+            SimpleNamespace(
+                index=0,
+                id=None,
+                function=SimpleNamespace(
+                    name="quantity",
+                    arguments=(
+                        '"parameters":{"length_m":5.0,'
+                        '"width_m":0.3,"depth_m":0.2}}'
+                    ),
+                    model_extra={},
+                ),
+                model_extra={},
+            )
+        )
+        tool_reply.finish = "tool_calls"
 
         final_reply = serve.Reply()
         final_reply.text = (

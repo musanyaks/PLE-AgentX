@@ -1111,13 +1111,8 @@ class Reply:
         and self.calls[key]["id"] not in ("", call_id)
     ):
       key = None
-    if (
-        key is not None
-        and not call_id
-        and name
-        and self._another_call(self.calls[key], name)
-    ):
-      key = None
+    # A supplied stream index identifies the call. Without an index or ID,
+    # use completed arguments to distinguish a new call from name fragments.
     if key is None and call_id:
       key = self._by_id.get(call_id)
     if (
@@ -1125,7 +1120,7 @@ class Reply:
         and index is None
         and not call_id
         and self._last is not None
-        and not (name and self._another_call(self.calls[self._last], name))
+        and not (name and self._another_call(self.calls[self._last]))
     ):
       key = self._last
     if key is None:
@@ -1143,7 +1138,12 @@ class Reply:
       self._by_id[call_id] = key
     call = self.calls[key]
     call["id"] = call["id"] or call_id
-    call["name"] = call["name"] or name
+    if name:
+      current_name = call["name"]
+      if not current_name or name.startswith(current_name):
+        call["name"] = name
+      elif not current_name.startswith(name) and name != current_name:
+        call["name"] = current_name + name
     call["arguments"] += (
         (getattr(function, "arguments", None) or "") if function else ""
     )
@@ -1155,23 +1155,21 @@ class Reply:
     self._last = key
 
   @staticmethod
-  def _another_call(call: dict[str, Any], name: str) -> bool:
-    """Checks whether a nameless-ID delta for `name` starts a new tool call.
+  def _another_call(call: dict[str, Any]) -> bool:
+    """Checks whether an unidentified delta likely starts a new tool call.
 
-    Returns `True` when `call` already has a function name and either `name`
-    differs or `call["arguments"]` is already a complete JSON object.
+    Without a stream index or call ID, a completed JSON argument object is
+    the available boundary signal. Incomplete arguments may still be followed
+    by additional function-name fragments.
 
     Args:
       call: Currently accumulating tool-call dictionary.
-      name: Function name on the incoming delta.
 
     Returns:
-      `True` if the delta begins a separate tool call, else `False`.
+      `True` if the previous call has complete object arguments, else `False`.
     """
     if not call["name"]:
       return False
-    if name != call["name"]:
-      return True
     try:
       return isinstance(json.loads(call["arguments"]), dict)
     except ValueError:
