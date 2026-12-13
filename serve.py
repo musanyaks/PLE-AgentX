@@ -766,7 +766,7 @@ def parse_arguments(call: dict[str, Any]) -> dict[str, Any] | str:
         .decode("utf-8")
     )
     return args
-  except ValueError as exc:
+  except (TypeError, ValueError) as exc:
     call["arguments"] = "{}"
     return (
         f"error: the arguments are not a valid JSON object ({exc}); send the"
@@ -1283,6 +1283,110 @@ class Agent:
     # whether calls go to the Responses API rather than Chat Completions
     self.responses = MODEL.lower().startswith(RESPONSES_MODELS)
     self.finish_margin = FINISH_MARGIN_SEC
+    # Authoritative engineering outcomes survive conversation compaction.
+    self.engineering_outcomes: dict[tuple[str, str], dict[str, str]] = {}
+
+  ENGINEERING_CALCULATION_TOOLS = frozenset({
+      "analyze_simply_supported_beam",
+      "design_rectangular_beam",
+      "calculate_civil_quantity",
+      "calculate_electrical_quantity",
+      "calculate_mechanical_quantity",
+      "calculate_fluid_quantity",
+      "calculate_thermodynamics_quantity",
+  })
+
+  def record_engineering_outcome(
+      self,
+      name: str,
+      args: dict[str, Any] | str,
+      result: str,
+      raw_arguments: str = "",
+  ) -> None:
+    """Record the latest independently verified outcome for one calculation."""
+    if name not in self.ENGINEERING_CALCULATION_TOOLS:
+      return
+
+    if isinstance(args, dict):
+      canonical_args = json.dumps(
+          args, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+      )
+    else:
+      canonical_args = "<invalid-arguments>:" + raw_arguments
+
+    key = (name, canonical_args)
+    outcome = {"status": "ERROR", "detail": ""}
+
+    if result.lstrip().lower().startswith("error:"):
+      outcome["detail"] = result[:500]
+    else:
+      try:
+        report = json.loads(result)
+      except (TypeError, ValueError):
+        report = None
+
+      if not isinstance(report, dict):
+        outcome["detail"] = "Tool returned malformed or clipped JSON."
+      else:
+        status = report.get("status")
+        verification = report.get("verification")
+
+        if status == "PASS":
+          if (
+              isinstance(verification, dict)
+              and verification.get("passed") is True
+          ):
+            outcome = {
+                "status": "PASS",
+                "detail": "Independent verification passed.",
+            }
+          else:
+            outcome["detail"] = (
+                "PASS report lacked an explicit successful verification."
+            )
+        elif status in ("FAILED", "REJECTED"):
+          outcome["status"] = status
+          detail = report.get("error")
+          if not detail:
+            detail = report.get("validation")
+          outcome["detail"] = str(detail or "No failure details supplied.")[:500]
+        else:
+          outcome["detail"] = (
+              f"Unknown or missing engineering report status: {status!r}."
+          )
+
+    # Same tool + exact arguments means a retry; latest result supersedes.
+    self.engineering_outcomes[key] = outcome
+
+  def guard_final_response(self, text: str) -> str:
+    """Withhold model summaries while any calculation remains unresolved."""
+    unresolved = [
+        (name, args, outcome)
+        for (name, args), outcome in self.engineering_outcomes.items()
+        if outcome["status"] != "PASS"
+    ]
+    if not unresolved:
+      return text
+
+    lines = [
+        "PLE-AgentX ENGINEERING VERIFICATION GUARD: NOT PASSED",
+        "",
+        "The final model summary has been withheld because one or more "
+        "engineering calculations remain unresolved.",
+    ]
+    for name, args, outcome in unresolved:
+      lines.extend([
+          f"- Tool: {name}",
+          f"  Status: {outcome['status']}",
+          f"  Arguments: {args[:240]}",
+          f"  Details: {outcome['detail']}",
+      ])
+    lines.extend([
+        "",
+        "Do not represent these calculations as verified or treat the "
+        "engineering task as complete.",
+    ])
+    return "\n".join(lines)
 
   async def run(self) -> str:
     """Runs the agent tool-calling loop until the task is complete.
@@ -1347,7 +1451,9 @@ class Agent:
       # what it streamed is the answer if the summary call fails too
       except CutOff:
         return await self.finish("Time is almost up.")
-      arguments = [parse_arguments(call) for call in reply.calls.values()]
+      calls = list(reply.calls.values())
+      raw_arguments = [str(call.get("arguments", "")) for call in calls]
+      arguments = [parse_arguments(call) for call in calls]
       if reply.text or reply.calls:
         # A turn with neither (its output went to hidden reasoning, or a content
         # filter stopped it) is not sent back: endpoints refuse an assistant
@@ -1371,7 +1477,7 @@ class Agent:
           })
           continue
         if visible(reply.text) or nudges >= 2:
-          return text or self.session.final_message
+          return self.guard_final_response(text or self.session.final_message)
         nudges += 1  # only consecutive empty turns end the run
         self.messages.append({
             "role": "user",
@@ -1382,11 +1488,14 @@ class Agent:
         })
         continue
       nudges, head = 0, ""
-      for call, args in zip(reply.calls.values(), arguments):
+      for call, args, raw_args in zip(calls, arguments, raw_arguments):
         result = (
             await self.run_tool(call["name"], args)
             if isinstance(args, dict)
             else args
+        )
+        self.record_engineering_outcome(
+            call["name"], args, result, raw_arguments=raw_args
         )
         if reply.finish == "length" and isinstance(args, str):
           result += (
@@ -1432,7 +1541,7 @@ class Agent:
       )
     except (CutOff, openai.OpenAIError, OutOfTime):
       text = ""
-    return text or self.session.final_message
+    return self.guard_final_response(text or self.session.final_message)
 
   async def connect_mcp(self) -> str:
     """Connects to the task's MCP servers and registers their tools.

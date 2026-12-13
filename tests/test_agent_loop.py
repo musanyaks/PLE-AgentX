@@ -609,5 +609,458 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, final_reply.text)
 
 
+    async def test_failed_engineering_outcome_blocks_success_claim(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        args = {"operation": "concrete"}
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity", args, "call_civil_failed"
+        )
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The calculation passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(return_value=json.dumps({
+            "status": "FAILED",
+            "verification": {"passed": False},
+            "error": "Independent verification failed.",
+        }))
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertNotIn("passed independent verification", result.lower())
+        self.assertIn("FAILED", result)
+        self.assertEqual(agent.complete.await_count, 2)
+
+    async def test_successful_retry_supersedes_failed_same_calculation(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        args = {"operation": "concrete"}
+        failed_reply = make_tool_reply(
+            "calculate_civil_quantity", args, "call_civil_failed"
+        )
+        retry_reply = make_tool_reply(
+            "calculate_civil_quantity", args, "call_civil_retry"
+        )
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The calculation passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(side_effect=[
+            json.dumps({
+                "status": "FAILED",
+                "verification": {"passed": False},
+                "error": "Initial verification failed.",
+            }),
+            json.dumps({
+                "status": "PASS",
+                "verification": {"passed": True},
+                "result": {"quantity": 2.5},
+            }),
+        ])
+        agent.complete = AsyncMock(
+            side_effect=[failed_reply, retry_reply, final_reply]
+        )
+
+        result = await agent.run()
+
+        self.assertEqual(result, final_reply.text)
+        self.assertEqual(agent.calculate_civil_quantity.await_count, 2)
+        self.assertEqual(agent.complete.await_count, 3)
+
+    async def test_successful_different_calculation_does_not_clear_failure(self):
+        session = FakeSession()
+        session.instruction = "Calculate two civil quantities."
+        agent = serve.Agent(session)
+
+        failed_args = {"operation": "concrete"}
+        successful_args = {"operation": "steel"}
+        failed_reply = make_tool_reply(
+            "calculate_civil_quantity", failed_args, "call_civil_failed"
+        )
+        successful_reply = make_tool_reply(
+            "calculate_civil_quantity", successful_args, "call_civil_success"
+        )
+        final_reply = serve.Reply()
+        final_reply.text = "Both calculations passed independent verification."
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(side_effect=[
+            json.dumps({
+                "status": "FAILED",
+                "verification": {"passed": False},
+                "error": "Concrete verification failed.",
+            }),
+            json.dumps({
+                "status": "PASS",
+                "verification": {"passed": True},
+                "result": {"quantity": 12.0},
+            }),
+        ])
+        agent.complete = AsyncMock(
+            side_effect=[failed_reply, successful_reply, final_reply]
+        )
+
+        result = await agent.run()
+
+        self.assertNotIn("both calculations passed", result.lower())
+        self.assertIn("FAILED", result)
+        self.assertEqual(agent.calculate_civil_quantity.await_count, 2)
+        self.assertEqual(agent.complete.await_count, 3)
+
+
+    async def test_malformed_engineering_arguments_block_final_response(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        reply = serve.Reply()
+        reply.add_call(type(
+            "ToolCallDelta",
+            (),
+            {
+                "index": 0,
+                "id": "call_invalid_civil_args",
+                "function": type(
+                    "FunctionDelta",
+                    (),
+                    {
+                        "name": "calculate_civil_quantity",
+                        "arguments": '{"operation":',
+                        "model_extra": {},
+                    },
+                )(),
+                "model_extra": {},
+            },
+        )())
+        reply.finish = "tool_calls"
+
+        final_reply = serve.Reply()
+        final_reply.text = "The civil calculation is complete."
+        final_reply.finish = "stop"
+        agent.complete = AsyncMock(side_effect=[reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("<invalid-arguments>", result)
+
+    async def test_pass_without_verification_blocks_final_response(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            "call_pass_without_verification",
+        )
+        final_reply = serve.Reply()
+        final_reply.text = "The calculation is complete."
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(return_value=json.dumps({
+            "status": "PASS",
+            "result": {"quantity": 2.5},
+        }))
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("lacked an explicit successful verification", result)
+
+    async def test_non_boolean_verification_pass_blocks_final_response(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            "call_non_boolean_verification",
+        )
+        final_reply = serve.Reply()
+        final_reply.text = "The calculation is complete."
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(return_value=json.dumps({
+            "status": "PASS",
+            "verification": {"passed": 1},
+            "result": {"quantity": 2.5},
+        }))
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("lacked an explicit successful verification", result)
+
+    async def test_malformed_engineering_report_blocks_final_response(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            "call_malformed_civil_report",
+        )
+        final_reply = serve.Reply()
+        final_reply.text = "The calculation is complete."
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(
+            return_value='{"status":"PASS","verification":'
+        )
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        result = await agent.run()
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("malformed or clipped JSON", result)
+
+
+    async def test_rejected_engineering_outcome_blocks_final_response(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            json.dumps({
+                "status": "REJECTED",
+                "error": "Unsafe input rejected.",
+            }),
+        )
+
+        result = agent.guard_final_response("The task is complete.")
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("REJECTED", result)
+        self.assertIn("Unsafe input rejected.", result)
+
+    async def test_engineering_tool_error_blocks_final_response(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            "error: unexpected OSError: simulated failure",
+        )
+
+        result = agent.guard_final_response("The task is complete.")
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("OSError", result)
+
+    async def test_unknown_engineering_status_blocks_final_response(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            {"operation": "concrete"},
+            json.dumps({"status": "COMPLETED"}),
+        )
+
+        result = agent.guard_final_response("The task is complete.")
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertIn("Unknown or missing", result)
+
+    async def test_non_engineering_tool_does_not_create_engineering_failure(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        agent.record_engineering_outcome(
+            "convert_engineering_units",
+            {"value": 5, "from_unit": "m", "to_unit": "mm"},
+            "error: simulated conversion failure",
+        )
+
+        self.assertEqual(agent.engineering_outcomes, {})
+        self.assertEqual(
+            agent.guard_final_response("Conversion failed."),
+            "Conversion failed.",
+        )
+
+
+    async def test_successful_retry_with_reordered_arguments_supersedes_failure(self):
+        agent = serve.Agent(FakeSession())
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            {"operation": "concrete", "quantity": 2},
+            json.dumps({
+                "status": "FAILED",
+                "verification": {"passed": False},
+                "error": "Initial verification failed.",
+            }),
+        )
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            {"quantity": 2, "operation": "concrete"},
+            json.dumps({
+                "status": "PASS",
+                "verification": {"passed": True},
+            }),
+        )
+
+        self.assertEqual(len(agent.engineering_outcomes), 1)
+        self.assertEqual(
+            next(iter(agent.engineering_outcomes.values()))["status"],
+            "PASS",
+        )
+        self.assertEqual(
+            agent.guard_final_response("The calculation is complete."),
+            "The calculation is complete.",
+        )
+
+    async def test_successful_different_engineering_tool_preserves_failure(self):
+        agent = serve.Agent(FakeSession())
+        args = {"operation": "concrete"}
+
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            args,
+            json.dumps({
+                "status": "FAILED",
+                "verification": {"passed": False},
+                "error": "Civil verification failed.",
+            }),
+        )
+
+        agent.record_engineering_outcome(
+            "calculate_mechanical_quantity",
+            args,
+            json.dumps({
+                "status": "PASS",
+                "verification": {"passed": True},
+            }),
+        )
+
+        self.assertEqual(len(agent.engineering_outcomes), 2)
+
+        result = agent.guard_final_response("All calculations passed.")
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("Civil verification failed.", result)
+        self.assertIn("FAILED", result)
+
+
+    async def test_failed_outcome_survives_conversation_compaction(self):
+        session = FakeSession()
+        agent = serve.Agent(session)
+
+        args = {"operation": "concrete"}
+        agent.record_engineering_outcome(
+            "calculate_civil_quantity",
+            args,
+            json.dumps({
+                "status": "FAILED",
+                "verification": {"passed": False},
+                "error": "Independent verification failed.",
+            }),
+        )
+
+        original_outcomes = dict(agent.engineering_outcomes)
+
+        # Thirteen old, already-read tool results trigger the real truncation
+        # path. The twelve newer results remain unread and must be preserved.
+        agent.messages = [
+            {"role": "system", "content": "System prompt"},
+            {"role": "user", "content": "Engineering task"},
+        ]
+        agent.messages.extend(
+            {"role": "tool", "content": "old result " + "x" * 700}
+            for _ in range(13)
+        )
+        agent.messages.append({
+            "role": "assistant",
+            "content": "I have reviewed the earlier tool results.",
+        })
+        agent.messages.extend(
+            {"role": "tool", "content": "recent result"}
+            for _ in range(12)
+        )
+
+        compacted = await agent.compact()
+
+        self.assertTrue(compacted)
+        self.assertEqual(agent.engineering_outcomes, original_outcomes)
+
+        tool_results = [
+            message for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_results), 25)
+        self.assertTrue(all(
+            "[... removed to save context" in message["content"]
+            for message in tool_results[:13]
+        ))
+        self.assertTrue(all(
+            message["content"] == "recent result"
+            for message in tool_results[-12:]
+        ))
+
+        result = agent.guard_final_response(
+            "The calculation is complete and verified."
+        )
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("FAILED", result)
+        self.assertIn("Independent verification failed.", result)
+
+    async def test_finish_path_cannot_hide_failed_engineering_outcome(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        args = {"operation": "concrete"}
+        tool_reply = make_tool_reply(
+            "calculate_civil_quantity", args, "call_civil_finish"
+        )
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The calculation passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.calculate_civil_quantity = AsyncMock(return_value=json.dumps({
+            "status": "FAILED",
+            "verification": {"passed": False},
+            "error": "Independent verification failed.",
+        }))
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+
+        session.time_left = lambda: 100
+        time_values = iter([100, 100, 100, 0, 0])
+        session.time_left = lambda: next(time_values)
+
+        result = await agent.run()
+
+        self.assertNotIn("passed independent verification", result.lower())
+        self.assertIn("FAILED", result)
+        self.assertEqual(agent.complete.await_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
