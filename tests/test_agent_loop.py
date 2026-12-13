@@ -609,6 +609,61 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, final_reply.text)
 
 
+    async def test_malformed_tool_name_blocks_final_success_claim(self):
+        session = FakeSession()
+        session.instruction = "Calculate a civil concrete quantity."
+        agent = serve.Agent(session)
+
+        reply = serve.Reply()
+        reply.add_call(type(
+            "ToolCallDelta",
+            (),
+            {
+                "index": 0,
+                "id": "call_missing_name",
+                "function": type(
+                    "FunctionDelta",
+                    (),
+                    {
+                        "name": None,
+                        "arguments": json.dumps({
+                            "operation": "concrete",
+                        }),
+                        "model_extra": {},
+                    },
+                )(),
+                "model_extra": {},
+            },
+        )())
+        reply.finish = "tool_calls"
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The civil calculation passed verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.complete = AsyncMock(
+            side_effect=[reply, final_reply]
+        )
+
+        result = await agent.run()
+
+        self.assertIn("ENGINEERING VERIFICATION GUARD", result)
+        self.assertIn("ERROR", result)
+        self.assertNotIn(
+            "The civil calculation passed verification.",
+            result,
+        )
+        self.assertTrue(
+            any(
+                name == "<missing-tool-name>"
+                and outcome["status"] == "ERROR"
+                for (name, _), outcome in agent.engineering_outcomes.items()
+            )
+        )
+
+
     async def test_failed_engineering_outcome_blocks_success_claim(self):
         session = FakeSession()
         session.instruction = "Calculate a civil concrete quantity."

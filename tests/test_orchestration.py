@@ -66,6 +66,15 @@ class ToolArgumentParsingTests(unittest.TestCase):
         self.assertTrue(result.startswith("error:"))
         self.assertEqual(call["arguments"], "{}")
 
+    def test_missing_arguments_field_rejected(self):
+        call = {}
+
+        result = serve.parse_arguments(call)
+
+        self.assertIsInstance(result, str)
+        self.assertTrue(result.startswith("error:"))
+        self.assertEqual(call["arguments"], "{}")
+
     def test_non_standard_nan_rejected(self):
         call = {"arguments": '{"value": NaN}'}
 

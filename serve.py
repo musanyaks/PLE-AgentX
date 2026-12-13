@@ -757,6 +757,8 @@ def parse_arguments(call: dict[str, Any]) -> dict[str, Any] | str:
     raise ValueError(f"{constant} is not valid JSON")
 
   try:
+    if "arguments" not in call:
+      raise ValueError("the arguments field is missing")
     args = json.loads(call["arguments"] or "{}", parse_constant=reject)
     if not isinstance(args, dict):
       raise ValueError("the arguments must be a JSON object")
@@ -1304,7 +1306,9 @@ class Agent:
       raw_arguments: str = "",
   ) -> None:
     """Record the latest independently verified outcome for one calculation."""
-    if name not in self.ENGINEERING_CALCULATION_TOOLS:
+    if not name:
+      name = "<missing-tool-name>"
+    elif name not in self.ENGINEERING_CALCULATION_TOOLS:
       return
 
     if isinstance(args, dict):
