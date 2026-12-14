@@ -1036,6 +1036,128 @@ class FluidVerificationTests(unittest.TestCase):
 
         self.assertFalse(tampered_report.passed)
 
+    def test_unequal_parallel_pumps_feed_shared_demanded_junction_are_independently_verified(self):
+        common = {
+            "friction_factor": 0.02,
+            "length_m": 100.0,
+            "diameter_m": 0.15,
+            "loss_coefficient": 0.0,
+        }
+
+        def pipe(pipe_id, start, end, **extra):
+            return {
+                "id": pipe_id,
+                "start_node": start,
+                "end_node": end,
+                **common,
+                **extra,
+            }
+
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                pipe(
+                    "P1", "A", "J",
+                    pump_shutoff_head_m=8.0,
+                    pump_curve_coefficient_s2_per_m5=300.0,
+                ),
+                pipe(
+                    "P2", "A", "J",
+                    pump_shutoff_head_m=12.0,
+                    pump_curve_coefficient_s2_per_m5=700.0,
+                ),
+                pipe("P3", "J", "B"),
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+
+        result = calculate_pipe_network(**parameters)
+        report = verify_fluid_result("pipe_network", parameters, result)
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(report.checks)
+        self.assertTrue(all(check.passed for check in report.checks))
+
+        expected_head = 105.48890419273883
+        expected_flows = {
+            "P1": 0.03184016438524995,
+            "P2": 0.04757325296619777,
+            "P3": 0.06941341735144776,
+        }
+
+        pipes = {
+            item["pipe_id"]: item
+            for item in result.quantities["pipes"]
+        }
+        nodes = {
+            item["node_id"]: item
+            for item in result.quantities["nodes"]
+        }
+
+        self.assertAlmostEqual(
+            nodes["J"]["hydraulic_head_m"],
+            expected_head,
+            places=7,
+        )
+
+        for pipe_id, expected_flow in expected_flows.items():
+            with self.subTest(pipe=pipe_id):
+                self.assertAlmostEqual(
+                    pipes[pipe_id]["flow_rate_m3_s"],
+                    expected_flow,
+                    places=9,
+                )
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"]
+            + pipes["P2"]["flow_rate_m3_s"],
+            pipes["P3"]["flow_rate_m3_s"] + 0.01,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            nodes["J"]["continuity_residual_m3_s"],
+            0.0,
+            delta=1e-9,
+        )
+        self.assertAlmostEqual(
+            nodes["A"]["boundary_supply_m3_s"],
+            expected_flows["P1"] + expected_flows["P2"],
+            places=9,
+        )
+        self.assertAlmostEqual(
+            nodes["B"]["boundary_supply_m3_s"],
+            -expected_flows["P3"],
+            places=9,
+        )
+
+        quantities = dict(result.quantities)
+        tampered_pipes = [
+            dict(item)
+            for item in quantities["pipes"]
+        ]
+        pump = next(
+            item for item in tampered_pipes
+            if item["pipe_id"] == "P2"
+        )
+        pump["flow_rate_m3_s"] += 0.01
+        quantities["pipes"] = tampered_pipes
+
+        tampered = replace(result, quantities=quantities)
+        tampered_report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(tampered_report.passed)
+
     def test_pumped_branch_and_passive_bypass_are_independently_verified(self):
         parameters = {
             "nodes": [
