@@ -681,6 +681,119 @@ class AgentLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, final_reply.text)
 
 
+    def test_truss_tool_schema_is_strict(self):
+        definition = next(
+            item["function"]
+            for item in serve.TOOLS
+            if item.get("function", {}).get("name") == "analyze_2d_truss"
+        )
+        parameters = definition["parameters"]["properties"]["parameters"]
+
+        self.assertEqual(
+            set(parameters["required"]),
+            {"nodes", "members", "supports", "loads"},
+        )
+        self.assertIs(parameters["additionalProperties"], False)
+
+        expected_fields = {
+            "nodes": {"id", "x_m", "y_m"},
+            "members": {
+                "id", "start_node", "end_node",
+                "elastic_modulus_pa", "area_m2",
+            },
+            "supports": {"node_id", "restrain_ux", "restrain_uy"},
+            "loads": {"node_id", "fx_n", "fy_n"},
+        }
+        expected_limits = {
+            "nodes": 30,
+            "members": 60,
+            "supports": 30,
+            "loads": 60,
+        }
+
+        for collection, fields in expected_fields.items():
+            schema = parameters["properties"][collection]
+            self.assertEqual(schema["maxItems"], expected_limits[collection])
+            item_schema = schema["items"]
+            self.assertEqual(set(item_schema["properties"]), fields)
+            self.assertEqual(set(item_schema["required"]), fields)
+            self.assertIs(item_schema["additionalProperties"], False)
+
+        self.assertIn(
+            "analyze_2d_truss",
+            serve.Agent.ENGINEERING_CALCULATION_TOOLS,
+        )
+
+    async def test_truss_tool_execution_and_final_response(self):
+        session = FakeSession()
+        session.instruction = "Analyse and independently verify this 2D truss."
+        agent = serve.Agent(session)
+
+        parameters = {
+            "nodes": [
+                {"id": "A", "x_m": 0.0, "y_m": 0.0},
+                {"id": "B", "x_m": 4.0, "y_m": 0.0},
+                {"id": "C", "x_m": 4.0, "y_m": 3.0},
+            ],
+            "members": [
+                {
+                    "id": "AB", "start_node": "A", "end_node": "B",
+                    "elastic_modulus_pa": 200e9, "area_m2": 0.01,
+                },
+                {
+                    "id": "BC", "start_node": "B", "end_node": "C",
+                    "elastic_modulus_pa": 200e9, "area_m2": 0.01,
+                },
+                {
+                    "id": "AC", "start_node": "A", "end_node": "C",
+                    "elastic_modulus_pa": 200e9, "area_m2": 0.01,
+                },
+            ],
+            "supports": [
+                {"node_id": "A", "restrain_ux": True, "restrain_uy": True},
+                {"node_id": "B", "restrain_ux": False, "restrain_uy": True},
+            ],
+            "loads": [
+                {"node_id": "C", "fx_n": 500.0, "fy_n": -1000.0},
+            ],
+        }
+
+        tool_reply = make_tool_reply(
+            "analyze_2d_truss",
+            {"parameters": parameters},
+            "call_truss_1",
+        )
+
+        final_reply = serve.Reply()
+        final_reply.text = (
+            "The truss analysis passed independent verification."
+        )
+        final_reply.finish = "stop"
+
+        agent.complete = AsyncMock(side_effect=[tool_reply, final_reply])
+        result = await agent.run()
+
+        self.assertEqual(agent.complete.await_count, 2)
+        tool_messages = [
+            message for message in agent.messages
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertEqual(tool_messages[0]["tool_call_id"], "call_truss_1")
+
+        report = json.loads(tool_messages[0]["content"])
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(report["verification"]["passed"])
+        self.assertIn("C", report["result"]["nodal_displacements"])
+        self.assertIn("AC", report["result"]["member_forces"])
+        self.assertEqual(session.final_message, result)
+        self.assertEqual(result, final_reply.text)
+        self.assertEqual(
+            agent.guard_final_response(result),
+            result,
+        )
+
+
     async def test_unexpected_tool_exception_is_returned_to_model(self):
         session = FakeSession()
         agent = serve.Agent(session)

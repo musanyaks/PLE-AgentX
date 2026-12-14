@@ -148,6 +148,9 @@ Implemented modules:
 - `agent/engineering/structural_design.py`
 - `agent/verification/beam_checks.py`
 - `agent/verification/structural_checks.py`
+- `agent/engineering/truss.py`
+- `agent/engineering/truss_workflow.py`
+- `agent/verification/truss_checks.py`
 
 **Simply supported beam analysis**
 
@@ -176,6 +179,23 @@ The structural design module calculates:
 - Optional deflection utilization
 
 The module compares calculated stresses against user-supplied allowable values. It does not claim structural-code compliance.
+
+**Planar 2D pin-jointed truss analysis**
+
+The truss solver uses the matrix-stiffness method to analyse stable, linear-elastic planar trusses.
+
+Calculated quantities:
+
+- Horizontal and vertical nodal displacements
+- Support reactions
+- Member axial forces, with tension positive and compression negative
+- Member lengths
+
+The solver supports multiple nodal load records, restrained degrees of freedom, and stable redundantly supported structures. Unstable or numerically singular systems are rejected.
+
+An independent verifier recalculates member axial forces from the reported displacements and checks member consistency, support constraints, nodal force equilibrium, and global external moment equilibrium. The agent reports `PASS` only when independent verification succeeds.
+
+The model assumes pin-jointed members carrying axial force only, constant elastic properties, small displacements, and static nodal loads. Member self-weight is excluded unless represented by equivalent nodal loads. This module does not perform member capacity or buckling design, connection design, second-order analysis, geometric nonlinear analysis, or structural-code compliance checks.
 
 ### 2. Civil Engineering
 
@@ -560,6 +580,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Structural beam analysis | Implemented |
 | Rectangular beam design checks | Implemented |
 | Structural independent verification | Implemented |
+| Planar 2D truss analysis and independent verification | Implemented |
 | Civil quantity calculations | Implemented |
 | Civil independent verification | Implemented |
 | Electrical calculations | Implemented |
@@ -572,7 +593,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Engineering materials calculations | Implemented |
 | Engineering materials independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 941 passing |
+| Automated regression tests | 985 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -604,7 +625,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 - [x] Thermodynamics and heat transfer.
 - [ ] HVAC engineering.
 - [ ] Pump and piping calculations.
-- [ ] Expanded structural analysis.
+- [x] Expanded structural analysis.
 - [x] Engineering materials and properties.
 - [ ] Additional numerical methods.
 

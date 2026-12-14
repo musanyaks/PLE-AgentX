@@ -55,6 +55,7 @@ from agent.engineering.mechanical_workflow import calculate_mechanical_quantity
 from agent.engineering.fluid_workflow import calculate_fluid_quantity
 from agent.engineering.thermodynamics_workflow import calculate_thermodynamics_quantity
 from agent.engineering.materials_workflow import calculate_material_properties
+from agent.engineering.truss_workflow import analyze_2d_truss_workflow
 
 MODEL = os.environ.get("MODEL_NAME", "")
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -701,6 +702,108 @@ TOOLS = [
 
     ),
     tool(
+        "analyze_2d_truss",
+        "Analyse a stable planar pin-jointed 2D truss using linear-elastic "
+        "matrix stiffness analysis, then independently verify member axial "
+        "forces and nodal equilibrium. Supply nodes with id, x_m and y_m; "
+        "members with id, start_node, end_node, elastic_modulus_pa and "
+        "area_m2; supports with node_id and Boolean restrain_ux/restrain_uy; "
+        "and nodal loads with node_id, fx_n and fy_n. All inputs use SI units. "
+        "Returns nodal displacements, support reactions, signed member axial "
+        "forces (tension positive), assumptions and verification. Supports "
+        "up to 30 nodes, 60 members, 30 support records and 60 load records. "
+        "Assumes small displacements, linear elasticity and axial-only member "
+        "behaviour. Does not check member capacity, buckling, connections, "
+        "second-order effects or design-code compliance. Unstable or singular "
+        "structures are rejected.",
+        ["parameters"],
+        parameters={
+            "type": "object",
+            "description": "Strict 2D truss model definition in SI units.",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 30,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "minLength": 1},
+                            "x_m": {"type": "number"},
+                            "y_m": {"type": "number"},
+                        },
+                        "required": ["id", "x_m", "y_m"],
+                        "additionalProperties": False,
+                    },
+                },
+                "members": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 60,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "minLength": 1},
+                            "start_node": {"type": "string", "minLength": 1},
+                            "end_node": {"type": "string", "minLength": 1},
+                            "elastic_modulus_pa": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                            },
+                            "area_m2": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                            },
+                        },
+                        "required": [
+                            "id",
+                            "start_node",
+                            "end_node",
+                            "elastic_modulus_pa",
+                            "area_m2",
+                        ],
+                        "additionalProperties": False,
+                    },
+                },
+                "supports": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "node_id": {"type": "string", "minLength": 1},
+                            "restrain_ux": {"type": "boolean"},
+                            "restrain_uy": {"type": "boolean"},
+                        },
+                        "required": [
+                            "node_id",
+                            "restrain_ux",
+                            "restrain_uy",
+                        ],
+                        "additionalProperties": False,
+                    },
+                },
+                "loads": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "node_id": {"type": "string", "minLength": 1},
+                            "fx_n": {"type": "number"},
+                            "fy_n": {"type": "number"},
+                        },
+                        "required": ["node_id", "fx_n", "fy_n"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["nodes", "members", "supports", "loads"],
+            "additionalProperties": False,
+        },
+    ),
+    tool(
         "calculate_material_properties",
         "Calculate and independently verify derived engineering material "
         "properties from caller-supplied SI inputs. Requires density in kg/m^3, "
@@ -1339,6 +1442,7 @@ class Agent:
       "calculate_fluid_quantity",
       "calculate_thermodynamics_quantity",
       "calculate_material_properties",
+      "analyze_2d_truss",
   })
 
   def record_engineering_outcome(
@@ -2178,6 +2282,7 @@ class Agent:
           "calculate_fluid_quantity": self.calculate_fluid_quantity,
           "calculate_thermodynamics_quantity": self.calculate_thermodynamics_quantity,
           "calculate_material_properties": self.calculate_material_properties,
+          "analyze_2d_truss": self.analyze_2d_truss,
       }.get(name)
       return (
           clip(await handler(**args))
@@ -2467,6 +2572,17 @@ class Agent:
       )
 
     report = calculate_material_properties(parameters=parameters)
+    return json.dumps(asdict(report), indent=2, allow_nan=False)
+
+  async def analyze_2d_truss(self, **args: Any) -> str:
+    """Analyse and independently verify a planar 2D pin-jointed truss."""
+    parameters = args.pop("parameters", None)
+    if args:
+      raise ValueError(
+          "Unexpected top-level arguments: " + ", ".join(sorted(args))
+      )
+
+    report = analyze_2d_truss_workflow(parameters=parameters)
     return json.dumps(asdict(report), indent=2, allow_nan=False)
 
   def path(self, path: str) -> str:
