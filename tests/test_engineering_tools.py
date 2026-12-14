@@ -61,6 +61,41 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             places=9,
         )
 
+    async def test_pumped_pipe_network_tool_passes_independent_verification(self):
+        result = await self.call_tool(
+            "calculate_fluid_quantity",
+            {
+                "method": "pipe_network",
+                "parameters": {
+                    "nodes": [
+                        {"id": "A", "fixed_head_m": 100.0},
+                        {"id": "B", "fixed_head_m": 95.0},
+                    ],
+                    "pipes": [
+                        {
+                            "id": "P1",
+                            "start_node": "A",
+                            "end_node": "B",
+                            "friction_factor": 0.02,
+                            "length_m": 100.0,
+                            "diameter_m": 0.15,
+                            "loss_coefficient": 0.0,
+                            "pump_shutoff_head_m": 10.0,
+                            "pump_curve_coefficient_s2_per_m5": 500.0,
+                        },
+                    ],
+                },
+            },
+        )
+
+        data = json.loads(result)
+
+        self.assertEqual(data["status"], "PASS", result)
+        self.assertTrue(data["verification"]["passed"], result)
+
+        pipe = data["result"]["quantities"]["pipes"][0]
+        self.assertGreater(pipe["flow_rate_m3_s"], 0.0)
+
     async def test_pipe_network_tool_rejects_invalid_pipe_properties(self):
         result = await self.call_tool(
             "calculate_fluid_quantity",
@@ -1056,6 +1091,21 @@ class EngineeringToolIntegrationTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertFalse(pipe_schema["additionalProperties"])
+
+        pump_head_schema = pipe_schema["properties"]["pump_shutoff_head_m"]
+        self.assertEqual(pump_head_schema["type"], "number")
+        self.assertEqual(pump_head_schema["exclusiveMinimum"], 0)
+
+        pump_coefficient_schema = pipe_schema["properties"][
+            "pump_curve_coefficient_s2_per_m5"
+        ]
+        self.assertEqual(pump_coefficient_schema["type"], "number")
+        self.assertEqual(pump_coefficient_schema["minimum"], 0)
+
+        description = matches[0]["description"]
+        self.assertIn("quadratic pump", description)
+        self.assertIn("NPSH and cavitation", description)
+        self.assertIn("solutions beyond the zero-pump-head", description)
 
     async def test_fluid_tool_registered_once(self):
         names = [

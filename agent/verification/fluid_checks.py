@@ -259,6 +259,8 @@ def _verify_pipe_network_independently(
                 "length_m",
                 "diameter_m",
                 "loss_coefficient",
+                "pump_shutoff_head_m",
+                "pump_curve_coefficient_s2_per_m5",
             }
 
             if set(pipe) - allowed_pipe_fields:
@@ -301,6 +303,46 @@ def _verify_pipe_network_independently(
             ):
                 return _failed_report(method, f"Invalid loss coefficient for {pipe_id}.")
 
+            has_pump_head = "pump_shutoff_head_m" in pipe
+            has_pump_coefficient = (
+                "pump_curve_coefficient_s2_per_m5" in pipe
+            )
+
+            if has_pump_head != has_pump_coefficient:
+                return _failed_report(
+                    method, f"Incomplete pump curve for {pipe_id}."
+                )
+
+            pump_head = None
+            pump_curve_coefficient = None
+
+            if has_pump_head:
+                pump_head = pipe["pump_shutoff_head_m"]
+                pump_curve_coefficient = (
+                    pipe["pump_curve_coefficient_s2_per_m5"]
+                )
+
+                if (
+                    isinstance(pump_head, bool)
+                    or not is_finite_number(pump_head)
+                    or pump_head <= 0
+                ):
+                    return _failed_report(
+                        method, f"Invalid pump shut-off head for {pipe_id}."
+                    )
+
+                if (
+                    isinstance(pump_curve_coefficient, bool)
+                    or not is_finite_number(pump_curve_coefficient)
+                    or pump_curve_coefficient < 0
+                ):
+                    return _failed_report(
+                        method, f"Invalid pump curve coefficient for {pipe_id}."
+                    )
+
+                pump_head = float(pump_head)
+                pump_curve_coefficient = float(pump_curve_coefficient)
+
             # Independently reconstruct resistance in the log domain.
             # This avoids overflow in intermediate products and powers.
             log_major_term = (
@@ -341,6 +383,8 @@ def _verify_pipe_network_independently(
                 "end": end,
                 "resistance": resistance,
                 "diameter": float(diameter),
+                "pump_shutoff_head": pump_head,
+                "pump_curve_coefficient": pump_curve_coefficient,
             }
 
             adjacency[start].append(end)
@@ -522,15 +566,33 @@ def _verify_pipe_network_independently(
                     )
                 )
 
-            # Independent signed flow from the hydraulic-head difference.
-            expected_flow = (
-                math.copysign(
-                    math.sqrt(abs(delta_head) / resistance),
-                    delta_head,
+            pump_head = pipe["pump_shutoff_head"]
+            pump_coefficient = pipe["pump_curve_coefficient"]
+
+            if pump_head is None:
+                # Pump-free pipes retain reversible signed flow.
+                expected_flow = (
+                    math.copysign(
+                        math.sqrt(abs(delta_head) / resistance),
+                        delta_head,
+                    )
+                    if delta_head != 0.0
+                    else 0.0
                 )
-                if delta_head != 0.0
-                else 0.0
-            )
+            else:
+                # Pump-equipped pipes are forward-only.
+                denominator = resistance + pump_coefficient
+                if not math.isfinite(denominator) or denominator <= 0.0:
+                    return _failed_report(
+                        method, f"Invalid pump-flow denominator for {pipe_id}."
+                    )
+
+                available_head = delta_head + pump_head
+                expected_flow = (
+                    math.sqrt(max(available_head, 0.0) / denominator)
+                    if available_head > 0.0
+                    else 0.0
+                )
 
             expected_pipe_flows[pipe_id] = expected_flow
 
@@ -542,24 +604,59 @@ def _verify_pipe_network_independently(
                 )
             )
 
-            checks.append(
-                _compare(
-                    f"pipe:{pipe_id}:flow_rate",
-                    expected_flow,
-                    reported["flow_rate_m3_s"],
-                )
-            )
-
             actual_flow = reported["flow_rate_m3_s"]
 
             if not is_finite_number(actual_flow):
                 return _failed_report(method, f"Invalid flow for pipe {pipe_id}.")
 
+            if pump_head is not None and actual_flow < 0.0:
+                return _failed_report(
+                    method, f"Pump {pipe_id} reports reverse flow."
+                )
+
+            checks.append(
+                _compare(
+                    f"pipe:{pipe_id}:flow_rate",
+                    expected_flow,
+                    actual_flow,
+                )
+            )
+
+            if pump_head is None:
+                expected_energy_head = (
+                    resistance * actual_flow * abs(actual_flow)
+                )
+            else:
+                actual_pump_head = (
+                    pump_head - pump_coefficient * actual_flow * actual_flow
+                )
+
+                if not math.isfinite(actual_pump_head) or actual_pump_head < 0.0:
+                    return _failed_report(
+                        method,
+                        f"Pump {pipe_id} operates beyond its "
+                        "non-negative-head curve.",
+                    )
+
+                if actual_flow == 0.0 and (
+                    delta_head > -pump_head + head_tolerance
+                ):
+                    return _failed_report(
+                        method,
+                        f"Pump {pipe_id} has zero flow without "
+                        "sufficient shut-off head.",
+                    )
+
+                expected_energy_head = (
+                    resistance * actual_flow * actual_flow
+                    - actual_pump_head
+                )
+
             checks.append(
                 _compare(
                     f"pipe:{pipe_id}:energy_balance",
                     delta_head,
-                    resistance * actual_flow * abs(actual_flow),
+                    expected_energy_head,
                 )
             )
 

@@ -553,8 +553,21 @@ TOOLS = [
         "Every connected component must contain at least one fixed-head "
         "boundary. Junctions with no external demand must explicitly use "
         "demand_m3_s: 0.0. Boundary-node supply is calculated. The solver "
-        "supports up to 50 nodes and 100 pipes. It excludes pumps, turbines, "
-        "transient flow, and automatic friction-factor iteration. ",
+        "supports up to 50 nodes and 100 pipes. Individual pipes may "
+        "optionally include pump_shutoff_head_m (positive shut-off head) "
+        "and pump_curve_coefficient_s2_per_m5 (non-negative quadratic "
+        "coefficient); both must be supplied together. Pump head follows "
+        "H_p = H_0 - a*Q^2, with forward-only flow from start_node to "
+        "end_node. For positive a, solutions beyond the zero-pump-head "
+        "flow limit are rejected; a zero coefficient represents an ideal "
+        "constant-head "
+        "pump. Pump-equipped pipes therefore model an idealized check-valve "
+        "effect. The solver independently verifies the pump energy equation "
+        "and non-negative pump head. This is a steady-state quadratic pump "
+        "model, not pump selection or equipment sizing. It excludes turbines, "
+        "NPSH and cavitation, pump efficiency and power, speed variation, "
+        "transient flow and surge, detailed manufacturer curves, and "
+        "automatic friction-factor iteration. ",
         ["method", "parameters"],
         method={
             "type": "string",
@@ -614,7 +627,8 @@ TOOLS = [
                     "maxItems": 100,
                     "description": (
                         "Circular network pipes with fixed Darcy friction "
-                        "factors and optional minor-loss coefficients."
+                        "factors, optional minor-loss coefficients, and "
+                        "optional paired quadratic pump-curve parameters."
                     ),
                     "items": {
                         "type": "object",
@@ -637,6 +651,16 @@ TOOLS = [
                             "loss_coefficient": {
                                 "type": "number",
                                 "minimum": 0,
+                            },
+                            "pump_shutoff_head_m": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "description": "Positive pump shut-off head H0 in metres.",
+                            },
+                            "pump_curve_coefficient_s2_per_m5": {
+                                "type": "number",
+                                "minimum": 0,
+                                "description": "Non-negative quadratic pump-curve coefficient a in s^2/m^5.",
                             },
                         },
                         "required": [

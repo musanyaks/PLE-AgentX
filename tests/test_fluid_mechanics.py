@@ -1912,6 +1912,172 @@ class PipeNetworkCalculationTests(unittest.TestCase):
         self.assertAlmostEqual(pipe["head_loss_m"], 5.0)
         self.assertEqual(pipe["flow_direction"], "start_to_end")
 
+    def test_pump_curve_calculates_forward_flow_and_head(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                )
+            ],
+        )
+
+        pipe = result.quantities["pipes"][0]
+        flow = pipe["flow_rate_m3_s"]
+        pump_head = 10.0 - 500.0 * flow**2
+
+        self.assertGreater(flow, 0.0)
+        self.assertGreaterEqual(pump_head, 0.0)
+        self.assertAlmostEqual(
+            pipe["head_loss_m"],
+            pipe["resistance_s2_per_m5"] * flow**2 - pump_head,
+            places=8,
+        )
+
+    def test_pump_drives_forward_flow_against_adverse_head_difference(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 95.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                )
+            ],
+        )
+
+        pipe = result.quantities["pipes"][0]
+
+        self.assertGreater(pipe["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipe["flow_direction"], "start_to_end")
+
+    def test_pump_produces_zero_flow_above_shutoff_head_difference(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 85.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                )
+            ],
+        )
+
+        pipe = result.quantities["pipes"][0]
+
+        self.assertEqual(pipe["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipe["velocity_m_s"], 0.0)
+        self.assertEqual(pipe["flow_direction"], "zero")
+
+    def test_pump_operating_point_beyond_zero_head_curve_is_rejected(self):
+        with self.assertRaises(ArithmeticError):
+            calculate_pipe_network(
+                nodes=[
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "B", "fixed_head_m": 95.0},
+                ],
+                pipes=[
+                    self.pipe(
+                        "P1",
+                        "A",
+                        "B",
+                        pump_shutoff_head_m=1.0,
+                        pump_curve_coefficient_s2_per_m5=500.0,
+                    )
+                ],
+            )
+
+    def test_constant_head_pump_is_supported(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=0.0,
+                )
+            ],
+        )
+
+        pipe = result.quantities["pipes"][0]
+        flow = pipe["flow_rate_m3_s"]
+
+        self.assertGreater(flow, 0.0)
+        self.assertAlmostEqual(
+            pipe["head_loss_m"],
+            pipe["resistance_s2_per_m5"] * flow**2 - 10.0,
+            places=8,
+        )
+
+    def test_invalid_pump_curve_parameters_are_rejected(self):
+        invalid_pipes = (
+            (
+                "incomplete curve",
+                {"pump_shutoff_head_m": 10.0},
+            ),
+            (
+                "zero shutoff head",
+                {
+                    "pump_shutoff_head_m": 0.0,
+                    "pump_curve_coefficient_s2_per_m5": 500.0,
+                },
+            ),
+            (
+                "negative curve coefficient",
+                {
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": -1.0,
+                },
+            ),
+            (
+                "boolean shutoff head",
+                {
+                    "pump_shutoff_head_m": True,
+                    "pump_curve_coefficient_s2_per_m5": 500.0,
+                },
+            ),
+            (
+                "boolean curve coefficient",
+                {
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": True,
+                },
+            ),
+        )
+
+        for label, overrides in invalid_pipes:
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(
+                        nodes=[
+                            {"id": "A", "fixed_head_m": 100.0},
+                            {"id": "B", "fixed_head_m": 95.0},
+                        ],
+                        pipes=[self.pipe("P1", "A", "B", **overrides)],
+                    )
+
     def test_reverse_flow_is_signed_correctly(self):
         result = calculate_pipe_network(
             nodes=[

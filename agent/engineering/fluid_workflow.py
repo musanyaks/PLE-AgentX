@@ -481,6 +481,8 @@ def _validate_pipe_network_inputs(
         "length_m",
         "diameter_m",
         "loss_coefficient",
+        "pump_shutoff_head_m",
+        "pump_curve_coefficient_s2_per_m5",
     }
 
     pipe_ids: set[str] = set()
@@ -565,6 +567,50 @@ def _validate_pipe_network_inputs(
                     f"{label}.loss_coefficient",
                     "below_minimum",
                     "loss_coefficient must be non-negative.",
+                )
+
+        pump_head_present = "pump_shutoff_head_m" in pipe
+        pump_coefficient_present = (
+            "pump_curve_coefficient_s2_per_m5" in pipe
+        )
+
+        if pump_head_present != pump_coefficient_present:
+            add_issue(
+                label,
+                "incomplete_pump_curve",
+                "Pump shut-off head and pump curve coefficient "
+                "must be supplied together.",
+            )
+
+        if pump_head_present:
+            value = pipe["pump_shutoff_head_m"]
+            if not is_finite_number(value):
+                add_issue(
+                    f"{label}.pump_shutoff_head_m",
+                    "not_numeric",
+                    "pump_shutoff_head_m must be a finite numeric value.",
+                )
+            elif value <= 0:
+                add_issue(
+                    f"{label}.pump_shutoff_head_m",
+                    "not_positive",
+                    "pump_shutoff_head_m must be greater than zero.",
+                )
+
+        if pump_coefficient_present:
+            value = pipe["pump_curve_coefficient_s2_per_m5"]
+            if not is_finite_number(value):
+                add_issue(
+                    f"{label}.pump_curve_coefficient_s2_per_m5",
+                    "not_numeric",
+                    "pump_curve_coefficient_s2_per_m5 "
+                    "must be a finite numeric value.",
+                )
+            elif value < 0:
+                add_issue(
+                    f"{label}.pump_curve_coefficient_s2_per_m5",
+                    "below_minimum",
+                    "pump_curve_coefficient_s2_per_m5 must be non-negative.",
                 )
 
     # Every connected component must contain a fixed-head boundary.

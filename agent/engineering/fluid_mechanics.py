@@ -1208,11 +1208,13 @@ def calculate_pipe_network(
     are junctions with optional external demand_m3_s (positive withdrawal,
     negative injection).
 
-    Pipe flow is signed from start_node to end_node. Darcy friction
-    factors are fixed, and optional minor losses are represented by K.
+    Pump-free pipe flow is signed from start_node to end_node. Optional
+    pump-equipped pipes have forward-only flow and use an idealized
+    quadratic pump curve. For a positive curve coefficient, the maximum
+    flow is derived from the zero-head point of that curve.
 
-    Pumps, turbines, transient effects and automatic friction-factor
-    iteration are excluded.
+    Turbines, transient effects and automatic friction-factor iteration
+    are excluded.
     """
 
     _validate_positive(gravity_m_s2=gravity_m_s2)
@@ -1312,6 +1314,8 @@ def calculate_pipe_network(
             "length_m",
             "diameter_m",
             "loss_coefficient",
+            "pump_shutoff_head_m",
+            "pump_curve_coefficient_s2_per_m5",
         }
         unknown_pipe_keys = set(pipe) - allowed_pipe_keys
 
@@ -1366,6 +1370,50 @@ def calculate_pipe_network(
             **{f"{pipe_id}.loss_coefficient": coefficient}
         )
 
+        pump_fields = (
+            "pump_shutoff_head_m",
+            "pump_curve_coefficient_s2_per_m5",
+        )
+        supplied_pump_fields = [
+            field for field in pump_fields if field in pipe
+        ]
+
+        if supplied_pump_fields and len(supplied_pump_fields) != 2:
+            raise ValueError(
+                f"{pipe_id} must specify both pump fields together."
+            )
+
+        pump_shutoff_head = None
+        pump_curve_coefficient = None
+        pump_max_flow = None
+
+        if supplied_pump_fields:
+            pump_shutoff_head = pipe["pump_shutoff_head_m"]
+            pump_curve_coefficient = pipe[
+                "pump_curve_coefficient_s2_per_m5"
+            ]
+
+            _validate_positive(
+                **{
+                    f"{pipe_id}.pump_shutoff_head_m": pump_shutoff_head,
+                }
+            )
+            _validate_non_negative(
+                **{
+                    f"{pipe_id}.pump_curve_coefficient_s2_per_m5":
+                        pump_curve_coefficient,
+                }
+            )
+
+            if pump_curve_coefficient > 0.0:
+                pump_max_flow = _positive_float_from_log(
+                    0.5 * (
+                        math.log(pump_shutoff_head)
+                        - math.log(pump_curve_coefficient)
+                    ),
+                    f"{pipe_id} maximum pump flow",
+                )
+
         log_friction_loss = (
             math.log(friction)
             + math.log(length)
@@ -1407,6 +1455,18 @@ def calculate_pipe_network(
             "length_m": float(length),
             "diameter_m": float(diameter),
             "loss_coefficient": float(coefficient),
+            "pump_shutoff_head_m": (
+                float(pump_shutoff_head)
+                if pump_shutoff_head is not None else None
+            ),
+            "pump_curve_coefficient_s2_per_m5": (
+                float(pump_curve_coefficient)
+                if pump_curve_coefficient is not None else None
+            ),
+            "pump_max_flow_m3_s": (
+                float(pump_max_flow)
+                if pump_max_flow is not None else None
+            ),
         })
 
         adjacency[start].append(pipe_index)
@@ -1452,25 +1512,56 @@ def calculate_pipe_network(
             heads[pipe["start_node"]] - heads[pipe["end_node"]]
         )
 
-        if delta_head == 0.0:
-            return 0.0
-
         if not math.isfinite(delta_head):
             raise ArithmeticError(
                 f"Pipe {pipe['id']} has an unrepresentable head difference."
             )
 
-        log_flow_magnitude = 0.5 * (
-            math.log(abs(delta_head))
-            - math.log(pipe["resistance"])
-        )
+        if pipe["pump_shutoff_head_m"] is not None:
+            available_head = (
+                delta_head + pipe["pump_shutoff_head_m"]
+            )
 
-        magnitude = _positive_float_from_log(
-            log_flow_magnitude,
-            f"{pipe['id']} flow magnitude",
-        )
+            if available_head <= 0.0:
+                return 0.0
 
-        flow = math.copysign(magnitude, delta_head)
+            denominator = (
+                pipe["resistance"]
+                + pipe["pump_curve_coefficient_s2_per_m5"]
+            )
+
+            if not math.isfinite(denominator):
+                raise ArithmeticError(
+                    f"{pipe['id']} pump-flow resistance is not representable."
+                )
+
+            log_flow_magnitude = 0.5 * (
+                math.log(available_head) - math.log(denominator)
+            )
+            magnitude = _positive_float_from_log(
+                log_flow_magnitude,
+                f"{pipe['id']} pump flow magnitude",
+            )
+            maximum_flow = pipe["pump_max_flow_m3_s"]
+            flow = (
+                min(magnitude, maximum_flow)
+                if maximum_flow is not None
+                else magnitude
+            )
+        else:
+            if delta_head == 0.0:
+                return 0.0
+
+            log_flow_magnitude = 0.5 * (
+                math.log(abs(delta_head))
+                - math.log(pipe["resistance"])
+            )
+
+            magnitude = _positive_float_from_log(
+                log_flow_magnitude,
+                f"{pipe['id']} flow magnitude",
+            )
+            flow = math.copysign(magnitude, delta_head)
 
         if not math.isfinite(flow):
             raise ArithmeticError(
@@ -1611,6 +1702,55 @@ def calculate_pipe_network(
             f"{max_iterations} sweeps. Maximum junction residual: "
             f"{max(abs(value) for value in residuals.values()):.6g} m^3/s."
         )
+
+    # A capped pump flow is used only to keep the iterative flow law
+    # bounded. It is not accepted as a physical solution unless the
+    # converged heads independently satisfy the complete pump equation.
+    for pipe in pipe_data:
+        if pipe["pump_shutoff_head_m"] is None:
+            continue
+
+        flow = pipe_flow(pipe)
+        delta_head = (
+            heads[pipe["start_node"]] - heads[pipe["end_node"]]
+        )
+        shutoff_head = pipe["pump_shutoff_head_m"]
+
+        if flow == 0.0:
+            if delta_head > -shutoff_head + head_tolerance_m:
+                raise ArithmeticError(
+                    f"Pump {pipe['id']} has zero flow despite insufficient "
+                    "shutoff head."
+                )
+            continue
+
+        pump_head = (
+            shutoff_head
+            - pipe["pump_curve_coefficient_s2_per_m5"] * flow * flow
+        )
+
+        if pump_head < 0.0:
+            raise ArithmeticError(
+                f"Pump {pipe['id']} operates beyond its non-negative-head curve."
+            )
+
+        expected_delta_head = (
+            pipe["resistance"] * flow * flow - pump_head
+        )
+        energy_tolerance = max(
+            head_tolerance_m,
+            1e-10 * max(
+                1.0,
+                abs(delta_head),
+                abs(expected_delta_head),
+            ),
+        )
+
+        if abs(delta_head - expected_delta_head) > energy_tolerance:
+            raise ArithmeticError(
+                f"Pump {pipe['id']} requires flow beyond its specified "
+                "operating curve or maximum flow."
+            )
 
     pipe_results = []
     for pipe in pipe_data:

@@ -35,7 +35,7 @@ It extends the official PLE custom harness with engineering-domain classificatio
 
 The project combines AI-based task interpretation with deterministic engineering software. Its central principle is that engineering calculations should not be trusted merely because a model produced an answer. Inputs, assumptions, calculations, and outputs should be checked through explicit verification.
 
-> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, thermodynamics, and engineering materials calculation foundations are implemented and integrated into the agent. Fluid capabilities include combined major and minor pipe head-loss calculations and complete pipe-network flow-distribution solving, supported by independent verification. Core engineering workflows and regression tests are established. Further engineering capabilities, agent reliability improvements, and official competition evaluation remain in progress.
+> **Development status:** Structural, civil, electrical, mechanical, fluid mechanics, thermodynamics, and engineering materials calculation foundations are implemented and integrated into the agent. Fluid capabilities include combined major and minor pipe head-loss calculations, pipe-network flow-distribution solving, and idealized quadratic pump-curve integration in individual network pipes, supported by independent verification. Core engineering workflows and regression tests are established. Further engineering capabilities, agent reliability improvements, and official competition evaluation remain in progress.
 
 ---
 
@@ -295,7 +295,7 @@ Thirteen supported calculation methods:
 | Combined pipe head loss | Combined Darcy–Weisbach distributed loss and multiple localized losses, including total head loss and pressure drop |
 | Series equivalent pipe resistance | Equivalent resistance for 2–5 circular pipes connected in series |
 | Parallel equivalent pipe resistance | Equivalent resistance for 2–5 circular pipes connected in parallel |
-| Pipe-network analysis | Steady-state flow distribution, junction continuity, boundary supply, and pipe hydraulic heads |
+| Pipe-network analysis | Steady-state flow distribution, junction continuity, boundary supply, pipe hydraulic heads, and optional quadratic pump curves on individual pipes |
 
 The fluid workflows use SI units and independently verify calculated quantities before returning a passing status.
 
@@ -309,7 +309,7 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - Combined pipe head loss uses Darcy–Weisbach for distributed loss and the sum of caller-supplied dimensionless loss coefficients for localized losses: $h_f=f(L/D)V^2/(2g)$, $h_m=(\sum K_i)V^2/(2g)$, and $h_{total}=h_f+h_m$. Pressure drop is calculated as $\Delta p=\rho g h_{total}$.
 - Combined head-loss calculations assume steady incompressible flow, a common reference mean velocity for all supplied loss coefficients, and caller-supplied friction factor and loss coefficients. The method does not derive fitting coefficients from geometry.
 - Pipe-network analysis assumes steady-state incompressible flow through connected circular pipes. Each pipe uses a caller-supplied fixed Darcy friction factor and optional minor-loss coefficient. Each connected component must contain at least one fixed-head boundary node. Junction demands are positive for withdrawals and negative for injections; boundary-node supply or withdrawal is calculated by the solver.
-- The pipe-network solver enforces junction continuity and pipe energy relationships, supports reverse flow, and reports node hydraulic heads, pipe flow rates, velocities, and continuity residuals. It supports up to 50 nodes and 100 pipes. It does not currently model pumps, turbines, transient flow, or automatic friction-factor iteration.
+- The pipe-network solver enforces junction continuity and pipe energy relationships, supports reverse flow in pump-free pipes, and reports node hydraulic heads, pipe flow rates, velocities, and continuity residuals. It supports up to 50 nodes and 100 pipes. Individual pipes may optionally specify both a positive pump shut-off head $H_0$ and a non-negative quadratic coefficient $a$, giving the idealized pump curve $H_p=H_0-aQ^2$. Pump-equipped pipes permit forward flow only; for positive $a$, the zero-pump-head point limits the physical operating flow. A zero coefficient represents an ideal constant-head pump. The verifier independently checks pump head and the pipe energy relationship. This model does not represent detailed manufacturer curves or pump equipment performance. Turbines, transient flow, and automatic friction-factor iteration are not supported.
 - Hydrostatic pressure is expressed as gauge pressure.
 - Bernoulli pressures use a common gauge-pressure reference.
 - Bernoulli velocities are non-negative speeds; elevations may be signed.
@@ -320,7 +320,7 @@ The fluid workflows use SI units and independently verify calculated quantities 
 - The supplied loss coefficient may represent one fitting or an aggregate of fittings. Aggregated coefficients must use the same reference velocity.
 - Minor head loss returns both the localized head loss and its corresponding pressure drop.
 
-The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement. Pipe-network analysis solves steady-state flow distribution under the stated fixed-friction-factor and boundary-head assumptions. Transient-flow analysis, cavitation analysis, pump and turbine integration, automatic friction-factor iteration, and hydraulic-code compliance are not yet implemented.
+The fluid calculations use idealized engineering models. Minor losses are represented using caller-supplied coefficients; the module does not automatically estimate fitting coefficients from geometry. Equivalent pipe resistance calculates an equivalent resistance for a specified series or parallel arrangement. Pipe-network analysis solves steady-state flow distribution under the stated fixed-friction-factor and boundary-head assumptions, with optional idealized quadratic pump curves on individual pipes. The pump model does not perform pump selection or sizing and excludes NPSH, cavitation, efficiency and power calculations, speed variation, and detailed manufacturer curves. Turbine integration, transient-flow and surge analysis, automatic friction-factor iteration, and hydraulic-code compliance are not yet implemented.
 
 
 ### 6. Engineering Materials and Properties
@@ -553,11 +553,11 @@ The automated tests cover:
 ### Latest regression result
 
 ```text
-Ran 780 tests
+Ran 1000 tests
 OK
 ```
 
-Recorded on 3 December 2026, after integrating pipe-network analysis, public tool support, and independent verification.
+Recorded on 14 December 2026, after integrating verified 2D truss analysis and quadratic pump-curve integration.
 
 Additional checks:
 
@@ -593,7 +593,7 @@ Test results establish the behaviour covered by the automated suite. They are no
 | Engineering materials calculations | Implemented |
 | Engineering materials independent verification | Implemented |
 | Engineering tool integration | Implemented |
-| Automated regression tests | 985 passing |
+| Automated regression tests | 1,000 passing |
 | Full official PLE evaluation | Not yet completed |
 | Competition performance benchmarking | Pending |
 
@@ -624,7 +624,8 @@ Test results establish the behaviour covered by the automated suite. They are no
 - [x] Complete pipe-network analysis and flow-distribution solving with independent verification.
 - [x] Thermodynamics and heat transfer.
 - [ ] HVAC engineering.
-- [ ] Pump and piping calculations.
+- [x] Idealized quadratic pump-curve integration in pipe networks.
+- [ ] Pump selection, sizing, and broader piping calculations.
 - [x] Expanded structural analysis.
 - [x] Engineering materials and properties.
 - [ ] Additional numerical methods.

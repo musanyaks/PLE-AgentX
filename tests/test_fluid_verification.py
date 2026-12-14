@@ -623,6 +623,101 @@ class FluidVerificationTests(unittest.TestCase):
             places=9,
         )
 
+    def _pump_network_case(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": 500.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+        result = calculate_pipe_network(**parameters)
+        return parameters, result
+
+    def test_pumped_pipe_network_is_independently_verified(self):
+        parameters, result = self._pump_network_case()
+
+        report = verify_fluid_result("pipe_network", parameters, result)
+
+        self.assertTrue(report.passed, report.error)
+        self.assertGreater(
+            result.quantities["pipes"][0]["flow_rate_m3_s"], 0.0
+        )
+
+    def test_tampered_pump_flow_is_rejected(self):
+        parameters, result = self._pump_network_case()
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["flow_rate_m3_s"] += 0.01
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+
+    def test_pump_flow_beyond_zero_head_curve_is_rejected(self):
+        parameters, result = self._pump_network_case()
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["flow_rate_m3_s"] = 0.2
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertIn("non-negative-head curve", report.error)
+
+    def test_reverse_flow_through_pump_is_rejected(self):
+        parameters, result = self._pump_network_case()
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["flow_rate_m3_s"] = -0.01
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertIn("reverse flow", report.error)
+
+    def test_incomplete_pump_curve_is_rejected_by_verifier(self):
+        parameters, result = self._pump_network_case()
+        invalid_parameters = {
+            **parameters,
+            "pipes": [
+                {
+                    key: value
+                    for key, value in parameters["pipes"][0].items()
+                    if key != "pump_curve_coefficient_s2_per_m5"
+                }
+            ],
+        }
+
+        report = verify_fluid_result(
+            "pipe_network", invalid_parameters, result
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("Incomplete pump curve", report.error)
+
     def test_pipe_network_reverse_flow_is_independently_verified(self):
         parameters, _ = self.cases["pipe_network"]
 

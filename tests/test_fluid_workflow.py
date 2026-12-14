@@ -1002,6 +1002,103 @@ class FluidWorkflowTests(unittest.TestCase):
             places=10,
         )
 
+    def test_pumped_pipe_network_passes_independent_workflow_verification(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": 500.0,
+                },
+            ],
+        }
+
+        report = calculate_fluid_quantity("pipe_network", parameters)
+
+        self.assertEqual(report.status, "PASS", report.error)
+        self.assertTrue(report.validation.valid)
+        self.assertIsNotNone(report.result)
+        self.assertIsNotNone(report.verification)
+        self.assertTrue(report.verification.passed, report.verification.error)
+        self.assertGreater(
+            report.result.quantities["pipes"][0]["flow_rate_m3_s"],
+            0.0,
+        )
+
+    def test_pipe_network_rejects_incomplete_pump_curve(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "pump_shutoff_head_m": 10.0,
+                },
+            ],
+        }
+
+        report = calculate_fluid_quantity("pipe_network", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertFalse(report.validation.valid)
+        self.assertIsNone(report.result)
+        self.assertTrue(
+            any(
+                issue.code == "incomplete_pump_curve"
+                for issue in report.validation.issues
+            )
+        )
+
+    def test_pipe_network_rejects_negative_pump_curve_coefficient(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": -1.0,
+                },
+            ],
+        }
+
+        report = calculate_fluid_quantity("pipe_network", parameters)
+
+        self.assertEqual(report.status, "REJECTED")
+        self.assertFalse(report.validation.valid)
+        self.assertIsNone(report.result)
+        self.assertTrue(
+            any(
+                issue.code == "below_minimum"
+                and "pump_curve_coefficient" in issue.parameter
+                for issue in report.validation.issues
+            )
+        )
+
     def test_pipe_network_loose_solver_tolerances_cannot_bypass_verification(self):
         parameters = {
             "nodes": [
