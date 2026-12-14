@@ -927,6 +927,115 @@ class FluidVerificationTests(unittest.TestCase):
             places=6,
         )
 
+    def test_unequal_parallel_pumps_and_pipe_resistances_are_independently_verified(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                    "pump_shutoff_head_m": 10.0,
+                    "pump_curve_coefficient_s2_per_m5": 500.0,
+                },
+                {
+                    "id": "P2",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.025,
+                    "length_m": 140.0,
+                    "diameter_m": 0.12,
+                    "loss_coefficient": 0.0,
+                    "pump_shutoff_head_m": 8.0,
+                    "pump_curve_coefficient_s2_per_m5": 300.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+
+        result = calculate_pipe_network(**parameters)
+        report = verify_fluid_result("pipe_network", parameters, result)
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(report.checks)
+        self.assertTrue(all(check.passed for check in report.checks))
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        gravity = parameters["gravity_m_s2"]
+
+        for inputs in parameters["pipes"]:
+            pipe_id = inputs["id"]
+            resistance = (
+                8.0
+                * inputs["friction_factor"]
+                * inputs["length_m"]
+                / (
+                    gravity
+                    * 3.141592653589793**2
+                    * inputs["diameter_m"]**5
+                )
+            )
+            expected_flow = (
+                (
+                    5.0 + inputs["pump_shutoff_head_m"]
+                )
+                / (
+                    resistance
+                    + inputs["pump_curve_coefficient_s2_per_m5"]
+                )
+            ) ** 0.5
+            self.assertAlmostEqual(
+                pipes[pipe_id]["resistance_s2_per_m5"],
+                resistance,
+                places=7,
+            )
+            self.assertAlmostEqual(
+                pipes[pipe_id]["flow_rate_m3_s"],
+                expected_flow,
+                places=9,
+            )
+
+        self.assertNotAlmostEqual(
+            pipes["P1"]["resistance_s2_per_m5"],
+            pipes["P2"]["resistance_s2_per_m5"],
+            places=3,
+        )
+        self.assertNotAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P2"]["flow_rate_m3_s"],
+            places=6,
+        )
+
+        quantities = dict(result.quantities)
+        tampered_pipes = [
+            dict(item)
+            for item in quantities["pipes"]
+        ]
+        tampered_pipes[0]["flow_rate_m3_s"] += 0.01
+        quantities["pipes"] = tampered_pipes
+
+        tampered = replace(result, quantities=quantities)
+        tampered_report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(tampered_report.passed)
+
     def test_pumped_branch_and_passive_bypass_are_independently_verified(self):
         parameters = {
             "nodes": [
