@@ -722,6 +722,111 @@ class FluidVerificationTests(unittest.TestCase):
             )
         )
 
+    def test_disconnected_boundary_components_are_independently_verified(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+                {"id": "C", "fixed_head_m": 80.0},
+                {"id": "D", "fixed_head_m": 70.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+                {
+                    "id": "P2",
+                    "start_node": "C",
+                    "end_node": "D",
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+
+        result = calculate_pipe_network(**parameters)
+        report = verify_fluid_result("pipe_network", parameters, result)
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(report.checks)
+        self.assertTrue(all(check.passed for check in report.checks))
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        first_flow = pipes["P1"]["flow_rate_m3_s"]
+        second_flow = pipes["P2"]["flow_rate_m3_s"]
+
+        self.assertGreater(first_flow, 0.0)
+        self.assertGreater(second_flow, first_flow)
+        self.assertAlmostEqual(
+            second_flow / first_flow,
+            2.0 ** 0.5,
+            delta=1e-8,
+        )
+
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+
+        for source_id, sink_id in (("A", "B"), ("C", "D")):
+            with self.subTest(component=(source_id, sink_id)):
+                self.assertGreater(
+                    nodes[source_id]["boundary_supply_m3_s"],
+                    0.0,
+                )
+                self.assertLess(
+                    nodes[sink_id]["boundary_supply_m3_s"],
+                    0.0,
+                )
+                self.assertAlmostEqual(
+                    nodes[source_id]["boundary_supply_m3_s"]
+                    + nodes[sink_id]["boundary_supply_m3_s"],
+                    0.0,
+                    delta=1e-9,
+                )
+
+        quantities = dict(result.quantities)
+        tampered_nodes = [
+            dict(node)
+            for node in quantities["nodes"]
+        ]
+        second_source = next(
+            node for node in tampered_nodes
+            if node["node_id"] == "C"
+        )
+        second_source["boundary_supply_m3_s"] += 0.01
+        quantities["nodes"] = tampered_nodes
+        tampered = replace(result, quantities=quantities)
+
+        tampered_report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name == "node:C:boundary_supply" and not check.passed
+                for check in tampered_report.checks
+            )
+        )
+
     def _pump_network_case(self):
         parameters = {
             "nodes": [
