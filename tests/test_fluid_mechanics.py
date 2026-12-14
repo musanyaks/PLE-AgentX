@@ -1986,6 +1986,70 @@ class PipeNetworkCalculationTests(unittest.TestCase):
         self.assertEqual(pipe["velocity_m_s"], 0.0)
         self.assertEqual(pipe["flow_direction"], "zero")
 
+    def test_parallel_pumps_both_produce_zero_flow_above_shutoff_head(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 80.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe(
+                    "P2",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=15.0,
+                    pump_curve_coefficient_s2_per_m5=300.0,
+                ),
+            ],
+        )
+
+        for pipe in result.quantities["pipes"]:
+            with self.subTest(pipe=pipe["pipe_id"]):
+                self.assertEqual(pipe["flow_rate_m3_s"], 0.0)
+                self.assertEqual(pipe["velocity_m_s"], 0.0)
+                self.assertEqual(pipe["flow_direction"], "zero")
+
+    def test_parallel_pump_at_exact_shutoff_head_has_zero_flow(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 90.0},
+                {"id": "B", "fixed_head_m": 100.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe(
+                    "P2",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=12.0,
+                    pump_curve_coefficient_s2_per_m5=300.0,
+                ),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+
+        self.assertEqual(pipes["P1"]["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipes["P1"]["flow_direction"], "zero")
+        self.assertGreater(pipes["P2"]["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipes["P2"]["flow_direction"], "start_to_end")
+
     def test_pump_operating_point_beyond_zero_head_curve_is_rejected(self):
         with self.assertRaises(ArithmeticError):
             calculate_pipe_network(
@@ -2077,6 +2141,199 @@ class PipeNetworkCalculationTests(unittest.TestCase):
                         ],
                         pipes=[self.pipe("P1", "A", "B", **overrides)],
                     )
+
+    def test_two_identical_pumps_in_parallel_match_analytical_benchmark(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe(
+                    "P2",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+
+        resistance = 2176.923995195120
+        expected_branch_flow = (15.0 / (resistance + 500.0)) ** 0.5
+        expected_total_flow = 2.0 * expected_branch_flow
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            expected_branch_flow,
+            places=10,
+        )
+        self.assertAlmostEqual(
+            pipes["P2"]["flow_rate_m3_s"],
+            expected_branch_flow,
+            places=10,
+        )
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P2"]["flow_rate_m3_s"],
+            places=12,
+        )
+        self.assertAlmostEqual(
+            nodes["A"]["boundary_supply_m3_s"],
+            expected_total_flow,
+            places=10,
+        )
+        self.assertAlmostEqual(
+            nodes["B"]["boundary_supply_m3_s"],
+            -expected_total_flow,
+            places=10,
+        )
+
+        for pipe in pipes.values():
+            flow = pipe["flow_rate_m3_s"]
+            pump_head = 10.0 - 500.0 * flow**2
+            self.assertGreaterEqual(pump_head, 0.0)
+            self.assertAlmostEqual(
+                pipe["head_loss_m"],
+                pipe["resistance_s2_per_m5"] * flow**2 - pump_head,
+                places=8,
+            )
+
+    def test_two_identical_pumps_in_series_match_analytical_benchmark(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.0},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "J",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe(
+                    "P2",
+                    "J",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+
+        resistance = 2176.923995195120
+        expected_flow = (30.0 / (2.0 * resistance + 1000.0)) ** 0.5
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            expected_flow,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            pipes["P2"]["flow_rate_m3_s"],
+            expected_flow,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P2"]["flow_rate_m3_s"],
+            places=10,
+        )
+        self.assertLessEqual(
+            abs(nodes["J"]["continuity_residual_m3_s"]),
+            1e-9,
+        )
+
+        for pipe in pipes.values():
+            flow = pipe["flow_rate_m3_s"]
+            pump_head = 10.0 - 500.0 * flow**2
+            self.assertGreaterEqual(pump_head, 0.0)
+            self.assertAlmostEqual(
+                pipe["head_loss_m"],
+                pipe["resistance_s2_per_m5"] * flow**2 - pump_head,
+                places=7,
+            )
+
+    def test_unequal_pumps_in_parallel_match_analytical_benchmark(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe(
+                    "P2",
+                    "A",
+                    "B",
+                    pump_shutoff_head_m=8.0,
+                    pump_curve_coefficient_s2_per_m5=300.0,
+                ),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        resistance = 2176.923995195120
+        expected_p1 = (15.0 / (resistance + 500.0)) ** 0.5
+        expected_p2 = (13.0 / (resistance + 300.0)) ** 0.5
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            expected_p1,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            pipes["P2"]["flow_rate_m3_s"],
+            expected_p2,
+            places=9,
+        )
+        self.assertNotAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P2"]["flow_rate_m3_s"],
+            places=6,
+        )
+        self.assertAlmostEqual(
+            result.quantities["nodes"][0]["boundary_supply_m3_s"],
+            expected_p1 + expected_p2,
+            places=9,
+        )
 
     def test_reverse_flow_is_signed_correctly(self):
         result = calculate_pipe_network(

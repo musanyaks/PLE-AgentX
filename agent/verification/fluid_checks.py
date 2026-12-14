@@ -33,6 +33,8 @@ def _compare(
     name: str,
     expected: float,
     actual: Any,
+    *,
+    abs_tol: float = 0.0,
 ) -> FluidVerificationCheck:
     """Compare one reported quantity with an independent result."""
 
@@ -53,7 +55,7 @@ def _compare(
         float(actual),
         float(expected),
         rel_tol=INDEPENDENT_VERIFICATION_REL_TOLERANCE,
-        abs_tol=0.0,
+        abs_tol=abs_tol,
     )
 
     return FluidVerificationCheck(
@@ -817,6 +819,7 @@ def _verify_pipe_network_independently(
                 "maximum_junction_residual_m3_s",
                 maximum_residual,
                 quantities["maximum_junction_residual_m3_s"],
+                abs_tol=1e-15,
             )
         )
 
