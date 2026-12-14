@@ -2458,6 +2458,117 @@ class PipeNetworkCalculationTests(unittest.TestCase):
             1e-9,
         )
 
+    def test_pumped_branch_and_passive_bypass_match_analytical_benchmark(self):
+        result = calculate_pipe_network(
+            nodes=[
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.0},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            pipes=[
+                self.pipe(
+                    "P1",
+                    "A",
+                    "J",
+                    pump_shutoff_head_m=10.0,
+                    pump_curve_coefficient_s2_per_m5=500.0,
+                ),
+                self.pipe("P2", "J", "B"),
+                self.pipe("P3", "A", "B"),
+            ],
+        )
+
+        pipes = {
+            pipe["pipe_id"]: pipe
+            for pipe in result.quantities["pipes"]
+        }
+        nodes = {
+            node["node_id"]: node
+            for node in result.quantities["nodes"]
+        }
+
+        resistance = 2176.923995195120
+        expected_pumped_flow = (
+            15.0 / (2.0 * resistance + 500.0)
+        ) ** 0.5
+        expected_bypass_flow = (5.0 / resistance) ** 0.5
+        expected_junction_head = (
+            95.0 + resistance * expected_pumped_flow**2
+        )
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            expected_pumped_flow,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            pipes["P2"]["flow_rate_m3_s"],
+            expected_pumped_flow,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            pipes["P3"]["flow_rate_m3_s"],
+            expected_bypass_flow,
+            places=9,
+        )
+
+        self.assertAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P2"]["flow_rate_m3_s"],
+            places=9,
+        )
+        self.assertNotAlmostEqual(
+            pipes["P1"]["flow_rate_m3_s"],
+            pipes["P3"]["flow_rate_m3_s"],
+            places=6,
+        )
+
+        self.assertAlmostEqual(
+            nodes["J"]["hydraulic_head_m"],
+            expected_junction_head,
+            places=7,
+        )
+        self.assertAlmostEqual(
+            nodes["J"]["continuity_residual_m3_s"],
+            0.0,
+            delta=1e-9,
+        )
+
+        expected_boundary_supply = (
+            expected_pumped_flow + expected_bypass_flow
+        )
+        self.assertAlmostEqual(
+            nodes["A"]["boundary_supply_m3_s"],
+            expected_boundary_supply,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            nodes["B"]["boundary_supply_m3_s"],
+            -expected_boundary_supply,
+            places=9,
+        )
+
+        pump_head = (
+            10.0
+            - 500.0 * expected_pumped_flow**2
+        )
+        self.assertGreaterEqual(pump_head, 0.0)
+        self.assertAlmostEqual(
+            pipes["P1"]["head_loss_m"],
+            resistance * expected_pumped_flow**2 - pump_head,
+            places=7,
+        )
+        self.assertAlmostEqual(
+            pipes["P2"]["head_loss_m"],
+            resistance * expected_pumped_flow**2,
+            places=7,
+        )
+        self.assertAlmostEqual(
+            pipes["P3"]["head_loss_m"],
+            5.0,
+            places=8,
+        )
+
     def test_negative_junction_demand_represents_injection(self):
         result = calculate_pipe_network(
             nodes=[
