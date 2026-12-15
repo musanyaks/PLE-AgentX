@@ -1821,6 +1821,11 @@ def calculate_pipe_network(
             ),
         })
 
+    has_pumps = any(
+        pipe["pump_shutoff_head_m"] is not None
+        for pipe in pipe_data
+    )
+
     return _build_result(
         method="pipe_network",
         quantities={
@@ -1854,7 +1859,13 @@ def calculate_pipe_network(
             "Positive junction demand represents external withdrawal.",
             "Negative junction demand represents external injection.",
             "Boundary supply is calculated from the solved pipe flows.",
-            "Pumps, turbines and transient effects are excluded.",
+            (
+                "Pump-equipped pipes use forward-only flow and supplied "
+                "quadratic pump head curves."
+                if has_pumps
+                else "Pumps are not installed in this network."
+            ),
+            "Turbines and transient effects are excluded.",
         ),
     )
 

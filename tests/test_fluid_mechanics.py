@@ -1898,6 +1898,9 @@ class PipeNetworkCalculationTests(unittest.TestCase):
         pipe = result.quantities["pipes"][0]
 
         self.assertEqual(result.method, "pipe_network")
+        assumptions = " ".join(result.assumptions).lower()
+        self.assertIn("pumps", assumptions)
+        self.assertIn("excluded", assumptions)
         self.assertAlmostEqual(
             pipe["resistance_s2_per_m5"],
             2176.923995195120,
@@ -1935,6 +1938,10 @@ class PipeNetworkCalculationTests(unittest.TestCase):
 
         self.assertGreater(flow, 0.0)
         self.assertGreaterEqual(pump_head, 0.0)
+        assumptions = " ".join(result.assumptions).lower()
+        self.assertIn("pump", assumptions)
+        self.assertIn("quadratic", assumptions)
+        self.assertIn("transient effects are excluded", assumptions)
         self.assertAlmostEqual(
             pipe["head_loss_m"],
             pipe["resistance_s2_per_m5"] * flow**2 - pump_head,
