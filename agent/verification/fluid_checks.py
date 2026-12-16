@@ -652,18 +652,19 @@ def _verify_pipe_network_independently(
                         "sufficient shut-off head.",
                     )
 
-                expected_energy_head = (
-                    resistance * actual_flow * actual_flow
-                    - actual_pump_head
+                if actual_flow != 0.0:
+                    expected_energy_head = (
+                        resistance * actual_flow * actual_flow
+                        - actual_pump_head
+                    )
+            if pump_head is None or actual_flow != 0.0:
+                checks.append(
+                    _compare(
+                        f"pipe:{pipe_id}:energy_balance",
+                        delta_head,
+                        expected_energy_head,
+                    )
                 )
-
-            checks.append(
-                _compare(
-                    f"pipe:{pipe_id}:energy_balance",
-                    delta_head,
-                    expected_energy_head,
-                )
-            )
 
             expected_velocity = (
                 4.0 * abs(expected_flow)
