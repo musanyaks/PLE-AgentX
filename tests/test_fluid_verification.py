@@ -960,6 +960,32 @@ class FluidVerificationTests(unittest.TestCase):
             result.quantities["pipes"][0]["flow_rate_m3_s"], 0.0
         )
 
+    def test_tampered_pump_velocity_and_head_loss_are_rejected(self):
+        parameters, result = self._pump_network_case()
+
+        for quantity, check_suffix in (
+            ("velocity_m_s", ":velocity"),
+            ("head_loss_m", ":head_loss"),
+        ):
+            with self.subTest(quantity=quantity):
+                quantities = dict(result.quantities)
+                pipes = [dict(pipe) for pipe in quantities["pipes"]]
+                pipes[0][quantity] += 1.0
+                quantities["pipes"] = pipes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+
+                self.assertFalse(report.passed)
+                self.assertTrue(
+                    any(
+                        check.name.endswith(check_suffix) and not check.passed
+                        for check in report.checks
+                    )
+                )
+
     def test_two_parallel_pumps_are_independently_verified(self):
         parameters = {
             "nodes": [
