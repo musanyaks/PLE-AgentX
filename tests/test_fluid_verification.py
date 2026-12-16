@@ -603,6 +603,102 @@ class FluidVerificationTests(unittest.TestCase):
             ),
         }
 
+    def test_pipe_network_verifier_honors_configured_flow_tolerance(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J1", "demand_m3_s": 0.01},
+                {"id": "J2", "demand_m3_s": 0.02},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            "pipes": [
+                {
+                    "id": pipe_id,
+                    "start_node": start,
+                    "end_node": end,
+                    "friction_factor": 0.02,
+                    "length_m": 100.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                }
+                for pipe_id, start, end in (
+                    ("P1", "A", "J1"),
+                    ("P2", "J1", "J2"),
+                    ("P3", "J2", "B"),
+                )
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-3,
+            "max_iterations": 3,
+        }
+
+        result = calculate_pipe_network(**parameters)
+        residual = result.quantities[
+            "maximum_junction_residual_m3_s"
+        ]
+
+        self.assertGreater(residual, 1e-9)
+        self.assertLessEqual(
+            residual,
+            parameters["flow_tolerance_m3_s"],
+        )
+
+        report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            result,
+        )
+
+        self.assertTrue(report.passed, report.error)
+        self.assertTrue(all(check.passed for check in report.checks))
+
+    def test_pipe_network_continuity_uses_reported_pipe_flows(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1", "start_node": "A", "end_node": "J",
+                    "friction_factor": 0.02, "length_m": 100.0,
+                    "diameter_m": 0.15, "loss_coefficient": 0.0,
+                },
+                {
+                    "id": "P2", "start_node": "J", "end_node": "B",
+                    "friction_factor": 0.02, "length_m": 100.0,
+                    "diameter_m": 0.15, "loss_coefficient": 0.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-10,
+            "flow_tolerance_m3_s": 1e-12,
+            "max_iterations": 10000,
+        }
+
+        result = calculate_pipe_network(**parameters)
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["flow_rate_m3_s"] *= 1.0 + 4e-9
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "node:J:continuity" and not check.passed
+                for check in report.checks
+            )
+        )
+
     def test_pipe_network_is_independently_verified(self):
         parameters, result = self.cases["pipe_network"]
 
@@ -1824,6 +1920,34 @@ class FluidVerificationTests(unittest.TestCase):
                 )
 
                 self.assertFalse(report.passed)
+
+    def test_tampered_pipe_network_boundary_supply_is_rejected(self):
+        parameters, result = self.cases["pipe_network"]
+
+        quantities = dict(result.quantities)
+        nodes = [dict(node) for node in quantities["nodes"]]
+
+        boundary = next(
+            node for node in nodes
+            if node["node_type"] == "boundary"
+        )
+        boundary["boundary_supply_m3_s"] += 1.0
+        quantities["nodes"] = nodes
+
+        tampered = replace(result, quantities=quantities)
+        report = verify_fluid_result(
+            "pipe_network",
+            parameters,
+            tampered,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name.endswith(":boundary_supply") and not check.passed
+                for check in report.checks
+            )
+        )
 
     def test_tampered_pipe_network_outputs_are_rejected(self):
         parameters, result = self.cases["pipe_network"]

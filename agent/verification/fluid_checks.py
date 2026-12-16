@@ -5,10 +5,13 @@ import math
 from typing import Any
 
 from agent.engineering.fluid_mechanics import FluidResult
+
 from agent.engineering.validation import (
     INDEPENDENT_VERIFICATION_REL_TOLERANCE,
     is_finite_number,
 )
+
+MAX_PIPE_NETWORK_VERIFICATION_FLOW_TOLERANCE = 1e-3
 
 
 @dataclass(frozen=True)
@@ -699,8 +702,8 @@ def _verify_pipe_network_independently(
                 )
             )
 
-            outward_flows[start].append(expected_flow)
-            outward_flows[end].append(-expected_flow)
+            outward_flows[start].append(actual_flow)
+            outward_flows[end].append(-actual_flow)
 
         calculated_residuals = {}
         boundary_supplies = {}
@@ -749,7 +752,9 @@ def _verify_pipe_network_independently(
                 residual = outward + expected_demand
                 calculated_residuals[node_id] = residual
 
-                independent_flow_tolerance = 1e-9
+                independent_flow_tolerance = min(
+                    flow_tolerance, MAX_PIPE_NETWORK_VERIFICATION_FLOW_TOLERANCE
+                )
 
                 if abs(residual) > independent_flow_tolerance:
                     checks.append(
@@ -829,7 +834,10 @@ def _verify_pipe_network_independently(
             demands.values()
         )
 
-        global_balance_tolerance = 1e-9 * len(nodes)
+        global_balance_tolerance = (
+            min(flow_tolerance, MAX_PIPE_NETWORK_VERIFICATION_FLOW_TOLERANCE)
+            * max(1, len(calculated_residuals))
+        )
         global_passed = abs(global_balance) <= global_balance_tolerance
 
         checks.append(
