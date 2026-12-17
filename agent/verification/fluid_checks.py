@@ -525,6 +525,13 @@ def _verify_pipe_network_independently(
 
             node_id = node["node_id"]
 
+            if (
+                not isinstance(node_id, str)
+                or not node_id
+                or node_id != node_id.strip()
+            ):
+                return _failed_report(method, "Invalid reported node identifier.")
+
             if node_id not in node_data or node_id in actual_nodes:
                 return _failed_report(method, "Unknown or duplicate reported node.")
 
@@ -540,6 +547,13 @@ def _verify_pipe_network_independently(
                 return _failed_report(method, "Malformed reported pipe structure.")
 
             pipe_id = pipe["pipe_id"]
+
+            if (
+                not isinstance(pipe_id, str)
+                or not pipe_id
+                or pipe_id != pipe_id.strip()
+            ):
+                return _failed_report(method, "Invalid reported pipe identifier.")
 
             if pipe_id not in pipe_data or pipe_id in actual_pipes:
                 return _failed_report(method, "Unknown or duplicate reported pipe.")

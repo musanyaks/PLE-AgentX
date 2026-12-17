@@ -765,6 +765,64 @@ class FluidVerificationTests(unittest.TestCase):
             places=9,
         )
 
+    def test_pipe_network_verifier_rejects_unhashable_reported_node_id(self):
+        parameters, result = self.cases["pipe_network"]
+        quantities = dict(result.quantities)
+        nodes = [dict(node) for node in quantities["nodes"]]
+        nodes[0]["node_id"] = ["A"]
+        quantities["nodes"] = nodes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertEqual(report.error, "Invalid reported node identifier.")
+
+    def test_pipe_network_verifier_rejects_unhashable_reported_pipe_id(self):
+        parameters, result = self.cases["pipe_network"]
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["pipe_id"] = ["P1"]
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertEqual(report.error, "Invalid reported pipe identifier.")
+
+    def test_pipe_network_verifier_rejects_invalid_reported_node_ids(self):
+        parameters, result = self.cases["pipe_network"]
+
+        for invalid_id in (123, " A"):
+            with self.subTest(node_id=invalid_id):
+                quantities = dict(result.quantities)
+                nodes = [dict(node) for node in quantities["nodes"]]
+                nodes[0]["node_id"] = invalid_id
+                quantities["nodes"] = nodes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result("pipe_network", parameters, tampered)
+
+                self.assertFalse(report.passed)
+                self.assertEqual(report.error, "Invalid reported node identifier.")
+
+    def test_pipe_network_verifier_rejects_invalid_reported_pipe_ids(self):
+        parameters, result = self.cases["pipe_network"]
+
+        for invalid_id in (123, " P1"):
+            with self.subTest(pipe_id=invalid_id):
+                quantities = dict(result.quantities)
+                pipes = [dict(pipe) for pipe in quantities["pipes"]]
+                pipes[0]["pipe_id"] = invalid_id
+                quantities["pipes"] = pipes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result("pipe_network", parameters, tampered)
+
+                self.assertFalse(report.passed)
+                self.assertEqual(report.error, "Invalid reported pipe identifier.")
+
     def test_multiple_fixed_head_boundaries_are_independently_verified(self):
         parameters = {
             "nodes": [
