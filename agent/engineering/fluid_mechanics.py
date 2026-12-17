@@ -1507,6 +1507,12 @@ def calculate_pipe_network(
                 "at least one fixed-head boundary."
             )
 
+    for node_id, connected_pipes in adjacency.items():
+        if not connected_pipes:
+            raise ValueError(
+                f"Node {node_id} is isolated and must connect to at least one pipe."
+            )
+
     def pipe_flow(pipe: dict[str, Any]) -> float:
         delta_head = (
             heads[pipe["start_node"]] - heads[pipe["end_node"]]

@@ -603,6 +603,25 @@ class FluidVerificationTests(unittest.TestCase):
             ),
         }
 
+    def test_pipe_network_rejects_isolated_nodes(self):
+        parameters, valid_result = self.cases["pipe_network"]
+        invalid_parameters = json.loads(json.dumps(parameters))
+        invalid_parameters["nodes"].append(
+            {"id": "ISOLATED", "fixed_head_m": 80.0}
+        )
+
+        with self.assertRaisesRegex(ValueError, "Node ISOLATED is isolated"):
+            calculate_pipe_network(**invalid_parameters)
+
+        report = verify_fluid_result(
+            "pipe_network",
+            invalid_parameters,
+            valid_result,
+        )
+
+        self.assertFalse(report.passed)
+        self.assertIn("Node ISOLATED is isolated", report.error)
+
     def test_pipe_network_verifier_honors_configured_flow_tolerance(self):
         parameters = {
             "nodes": [

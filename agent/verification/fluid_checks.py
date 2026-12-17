@@ -424,6 +424,13 @@ def _verify_pipe_network_independently(
                     method, "A connected component has no fixed-head boundary."
                 )
 
+        for node_id, neighbours in adjacency.items():
+            if not neighbours:
+                return _failed_report(
+                    method,
+                    f"Node {node_id} is isolated and must connect to at least one pipe.",
+                )
+
         expected_units = {
             "iterations": "sweeps",
             "node_count": "nodes",
