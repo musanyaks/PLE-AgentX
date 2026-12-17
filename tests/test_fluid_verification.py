@@ -874,6 +874,52 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
                     self.assertEqual(report.error, error)
 
+    def test_pipe_network_rejects_unknown_or_duplicate_reported_pipe_ids(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": 0.01},
+                {"id": "B", "fixed_head_m": 90.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1", "start_node": "A", "end_node": "J",
+                    "friction_factor": 0.02, "length_m": 100.0,
+                    "diameter_m": 0.15, "loss_coefficient": 0.0,
+                },
+                {
+                    "id": "P2", "start_node": "J", "end_node": "B",
+                    "friction_factor": 0.02, "length_m": 100.0,
+                    "diameter_m": 0.15, "loss_coefficient": 0.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+        result = calculate_pipe_network(**parameters)
+
+        for invalid_ids in (("UNKNOWN", "P2"), ("P1", "P1")):
+            with self.subTest(pipe_ids=invalid_ids):
+                quantities = dict(result.quantities)
+                pipes = [dict(pipe) for pipe in quantities["pipes"]]
+
+                for pipe, pipe_id in zip(pipes, invalid_ids):
+                    pipe["pipe_id"] = pipe_id
+
+                quantities["pipes"] = pipes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+
+                self.assertFalse(report.passed)
+                self.assertEqual(
+                    report.error, "Unknown or duplicate reported pipe."
+                )
+
     def test_pipe_network_rejects_malformed_reported_pipe_structures(self):
         parameters, result = self.cases["pipe_network"]
         malformed_structures = (
