@@ -823,6 +823,43 @@ class FluidVerificationTests(unittest.TestCase):
                 self.assertFalse(report.passed)
                 self.assertEqual(report.error, "Invalid reported pipe identifier.")
 
+    def test_pipe_network_rejects_malformed_reported_node_values(self):
+        parameters, result = self.cases["pipe_network"]
+        invalid_values = (
+            True,
+            False,
+            "invalid",
+            None,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        )
+        quantities_to_tamper = (
+            "hydraulic_head_m",
+            "demand_m3_s",
+            "boundary_supply_m3_s",
+            "continuity_residual_m3_s",
+        )
+
+        for quantity in quantities_to_tamper:
+            for invalid_value in invalid_values:
+                with self.subTest(
+                    quantity=quantity,
+                    invalid_value=invalid_value,
+                ):
+                    quantities = dict(result.quantities)
+                    nodes = [dict(node) for node in quantities["nodes"]]
+                    nodes[0][quantity] = invalid_value
+                    quantities["nodes"] = nodes
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+
+
     def test_multiple_fixed_head_boundaries_are_independently_verified(self):
         parameters = {
             "nodes": [
