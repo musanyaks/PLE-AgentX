@@ -1094,6 +1094,35 @@ class FluidVerificationTests(unittest.TestCase):
                             )
                         )
 
+    def test_pipe_network_rejects_malformed_reported_pipe_endpoints(self):
+        parameters, result = self.cases["pipe_network"]
+        invalid_endpoint_values = (None, "", " ", True, False, 0, [], "UNKNOWN")
+        endpoint_cases = (
+            ("start_node", "pipe:P1:start_node", "B"),
+            ("end_node", "pipe:P1:end_node", "A"),
+        )
+
+        for field, expected_check, wrong_endpoint in endpoint_cases:
+            for invalid_value in invalid_endpoint_values + (wrong_endpoint,):
+                with self.subTest(field=field, invalid_value=invalid_value):
+                    quantities = dict(result.quantities)
+                    pipes = [dict(pipe) for pipe in quantities["pipes"]]
+                    pipes[0][field] = invalid_value
+                    quantities["pipes"] = pipes
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+                    self.assertTrue(
+                        any(
+                            check.name == expected_check and not check.passed
+                            for check in report.checks
+                        )
+                    )
+
     def test_pipe_network_rejects_invalid_reported_node_types(self):
         parameters, result = self.cases["pipe_network"]
         invalid_node_types = (None, "", " ", True, False, 0, [], "junction")
