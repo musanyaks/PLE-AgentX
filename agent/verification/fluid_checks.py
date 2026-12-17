@@ -215,7 +215,11 @@ def _verify_pipe_network_independently(
 
             node_id = node.get("id")
 
-            if not isinstance(node_id, str) or not node_id.strip():
+            if (
+                not isinstance(node_id, str)
+                or not node_id.strip()
+                or node_id != node_id.strip()
+            ):
                 return _failed_report(method, "Invalid node identifier.")
 
             if node_id in node_data:
@@ -275,7 +279,11 @@ def _verify_pipe_network_independently(
             start = pipe.get("start_node")
             end = pipe.get("end_node")
 
-            if not isinstance(pipe_id, str) or not pipe_id.strip():
+            if (
+                not isinstance(pipe_id, str)
+                or not pipe_id.strip()
+                or pipe_id != pipe_id.strip()
+            ):
                 return _failed_report(method, "Invalid pipe identifier.")
 
             if pipe_id in pipe_data:
@@ -283,7 +291,11 @@ def _verify_pipe_network_independently(
 
             if (
                 not isinstance(start, str)
+                or not start.strip()
+                or start != start.strip()
                 or not isinstance(end, str)
+                or not end.strip()
+                or end != end.strip()
                 or start not in node_data
                 or end not in node_data
                 or start == end

@@ -1265,7 +1265,11 @@ def calculate_pipe_network(
         node_id = node.get("id")
 
 
-        if not isinstance(node_id, str) or not node_id.strip():
+        if (
+            not isinstance(node_id, str)
+            or not node_id.strip()
+            or node_id != node_id.strip()
+        ):
             raise ValueError(f"Node {index} requires a non-empty string id.")
 
         if node_id in node_data:
@@ -1328,7 +1332,11 @@ def calculate_pipe_network(
         start = pipe.get("start_node")
         end = pipe.get("end_node")
 
-        if not isinstance(pipe_id, str) or not pipe_id.strip():
+        if (
+            not isinstance(pipe_id, str)
+            or not pipe_id.strip()
+            or pipe_id != pipe_id.strip()
+        ):
             raise ValueError(f"Pipe {index} requires a non-empty string id.")
 
         if pipe_id in pipe_ids:
@@ -1337,8 +1345,10 @@ def calculate_pipe_network(
         if (
             not isinstance(start, str)
             or not start.strip()
+            or start != start.strip()
             or not isinstance(end, str)
             or not end.strip()
+            or end != end.strip()
         ):
             raise ValueError(
                 f"Pipe {pipe_id} requires valid string endpoint identifiers."

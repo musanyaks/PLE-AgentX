@@ -1886,6 +1886,27 @@ class PipeNetworkCalculationTests(unittest.TestCase):
             **overrides,
         }
 
+    def test_pipe_network_rejects_identifiers_with_surrounding_whitespace(self):
+        invalid_identifiers = (
+            ("node", "id", " A "),
+            ("pipe", "id", " P1 "),
+            ("pipe", "start_node", " A "),
+            ("pipe", "end_node", " B "),
+        )
+
+        for record_type, field, value in invalid_identifiers:
+            with self.subTest(record_type=record_type, field=field):
+                nodes = [
+                    {"id": "A", "fixed_head_m": 100.0},
+                    {"id": "B", "fixed_head_m": 95.0},
+                ]
+                pipes = [self.pipe("P1", "A", "B")]
+                records = nodes if record_type == "node" else pipes
+                records[0][field] = value
+
+                with self.assertRaises(ValueError):
+                    calculate_pipe_network(nodes=nodes, pipes=pipes)
+
     def test_single_pipe_matches_independent_benchmark(self):
         result = calculate_pipe_network(
             nodes=[

@@ -622,6 +622,33 @@ class FluidVerificationTests(unittest.TestCase):
         self.assertFalse(report.passed)
         self.assertIn("Node ISOLATED is isolated", report.error)
 
+    def test_pipe_network_verifier_rejects_identifiers_with_surrounding_whitespace(self):
+        parameters, valid_result = self.cases["pipe_network"]
+        invalid_identifiers = (
+            ("node", "id", " A "),
+            ("pipe", "id", " P1 "),
+            ("pipe", "start_node", " A "),
+            ("pipe", "end_node", " B "),
+        )
+
+        for record_type, field, value in invalid_identifiers:
+            with self.subTest(record_type=record_type, field=field):
+                invalid_parameters = json.loads(json.dumps(parameters))
+                records = (
+                    invalid_parameters["nodes"]
+                    if record_type == "node"
+                    else invalid_parameters["pipes"]
+                )
+                records[0][field] = value
+                report = verify_fluid_result(
+                    "pipe_network",
+                    invalid_parameters,
+                    valid_result,
+                )
+
+                self.assertFalse(report.passed)
+                self.assertIsNotNone(report.error)
+
     def test_pipe_network_verifier_honors_configured_flow_tolerance(self):
         parameters = {
             "nodes": [
