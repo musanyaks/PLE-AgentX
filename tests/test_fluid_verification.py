@@ -874,6 +874,29 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
                     self.assertEqual(report.error, error)
 
+    def test_pipe_network_rejects_unknown_or_duplicate_reported_node_ids(self):
+        parameters, result = self.cases["pipe_network"]
+
+        for invalid_ids in (("UNKNOWN", "B"), ("A", "A")):
+            with self.subTest(node_ids=invalid_ids):
+                quantities = dict(result.quantities)
+                nodes = [dict(node) for node in quantities["nodes"]]
+
+                for node, node_id in zip(nodes, invalid_ids):
+                    node["node_id"] = node_id
+
+                quantities["nodes"] = nodes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+
+                self.assertFalse(report.passed)
+                self.assertEqual(
+                    report.error, "Unknown or duplicate reported node."
+                )
+
     def test_pipe_network_rejects_unknown_or_duplicate_reported_pipe_ids(self):
         parameters = {
             "nodes": [
