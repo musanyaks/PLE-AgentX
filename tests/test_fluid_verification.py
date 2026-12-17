@@ -1046,6 +1046,54 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
 
 
+    def test_pipe_network_rejects_malformed_reported_pipe_values(self):
+        parameters, result = self.cases["pipe_network"]
+        invalid_numeric_values = (
+            True,
+            False,
+            "invalid",
+            None,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        )
+        invalid_directions = (
+            None, "", " ", True, False, 0, [], "end_to_start"
+        )
+        quantities_to_tamper = (
+            ("resistance_s2_per_m5", invalid_numeric_values, "pipe:P1:resistance"),
+            ("flow_rate_m3_s", invalid_numeric_values, None),
+            ("velocity_m_s", invalid_numeric_values, "pipe:P1:velocity"),
+            ("head_loss_m", invalid_numeric_values, "pipe:P1:head_loss"),
+            ("flow_direction", invalid_directions, "pipe:P1:flow_direction"),
+        )
+
+        for quantity, invalid_values, expected_check in quantities_to_tamper:
+            for invalid_value in invalid_values:
+                with self.subTest(quantity=quantity, invalid_value=invalid_value):
+                    quantities = dict(result.quantities)
+                    pipes = [dict(pipe) for pipe in quantities["pipes"]]
+                    pipes[0][quantity] = invalid_value
+                    quantities["pipes"] = pipes
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+                    if expected_check is None:
+                        self.assertEqual(
+                            report.error, "Invalid flow for pipe P1."
+                        )
+                    else:
+                        self.assertTrue(
+                            any(
+                                check.name == expected_check and not check.passed
+                                for check in report.checks
+                            )
+                        )
+
     def test_pipe_network_rejects_invalid_reported_node_types(self):
         parameters, result = self.cases["pipe_network"]
         invalid_node_types = (None, "", " ", True, False, 0, [], "junction")
