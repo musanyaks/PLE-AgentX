@@ -823,6 +823,57 @@ class FluidVerificationTests(unittest.TestCase):
                 self.assertFalse(report.passed)
                 self.assertEqual(report.error, "Invalid reported pipe identifier.")
 
+    def test_pipe_network_rejects_invalid_reported_collection_types(self):
+        parameters, result = self.cases["pipe_network"]
+
+        malformed_collections = (None, (), "invalid", {"unexpected": []})
+
+        for collection_name, error in (
+            ("nodes", "Invalid reported node results."),
+            ("pipes", "Invalid reported pipe results."),
+        ):
+            for malformed in malformed_collections:
+                with self.subTest(collection=collection_name, malformed=malformed):
+                    quantities = dict(result.quantities)
+                    quantities[collection_name] = malformed
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+                    self.assertEqual(report.error, error)
+
+    def test_pipe_network_rejects_incorrect_reported_collection_lengths(self):
+        parameters, result = self.cases["pipe_network"]
+
+        for collection_name, error in (
+            ("nodes", "Invalid reported node results."),
+            ("pipes", "Invalid reported pipe results."),
+        ):
+            for adjustment in ("missing", "extra"):
+                with self.subTest(collection=collection_name, adjustment=adjustment):
+                    quantities = dict(result.quantities)
+                    collection = [
+                        dict(item) for item in quantities[collection_name]
+                    ]
+
+                    if adjustment == "missing":
+                        collection.pop()
+                    else:
+                        collection.append(dict(collection[0]))
+
+                    quantities[collection_name] = collection
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+                    self.assertEqual(report.error, error)
+
     def test_pipe_network_rejects_malformed_reported_node_structures(self):
         parameters, result = self.cases["pipe_network"]
         malformed_structures = (
