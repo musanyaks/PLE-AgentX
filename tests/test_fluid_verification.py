@@ -2526,6 +2526,52 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
 
 
+    def test_equivalent_pipe_resistance_rejects_malformed_reported_values(self):
+        methods = (
+            "equivalent_pipe_resistance_series",
+            "equivalent_pipe_resistance_parallel",
+        )
+        invalid_values = [
+            True,
+            False,
+            "invalid",
+            None,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        ]
+        quantities_to_tamper = (
+            "equivalent_resistance_s2_per_m5",
+            "pipe_1_resistance_s2_per_m5",
+            "pipe_2_resistance_s2_per_m5",
+        )
+
+        for method in methods:
+            parameters, result = self.cases[method]
+
+            for quantity in quantities_to_tamper:
+                for invalid_value in invalid_values:
+                    with self.subTest(
+                        method=method,
+                        quantity=quantity,
+                        invalid_value=invalid_value,
+                    ):
+                        tampered_result = replace(
+                            result,
+                            quantities={
+                                **result.quantities,
+                                quantity: invalid_value,
+                            },
+                        )
+
+                        report = verify_fluid_result(
+                            method,
+                            parameters,
+                            tampered_result,
+                        )
+
+                        self.assertFalse(report.passed)
+
     def test_tampered_fifth_pipe_resistance_is_rejected(self):
         parameters = {
             "pipe_count": 5,
