@@ -874,6 +874,39 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
                     self.assertEqual(report.error, error)
 
+    def test_pipe_network_rejects_malformed_reported_pipe_structures(self):
+        parameters, result = self.cases["pipe_network"]
+        malformed_structures = (
+            None,
+            [],
+            "missing_field",
+            "unexpected_field",
+        )
+
+        for malformed in malformed_structures:
+            with self.subTest(malformed=malformed):
+                quantities = dict(result.quantities)
+                pipes = [dict(pipe) for pipe in quantities["pipes"]]
+
+                if malformed == "missing_field":
+                    pipes[0].pop("flow_rate_m3_s")
+                elif malformed == "unexpected_field":
+                    pipes[0]["unexpected"] = 0.0
+                else:
+                    pipes[0] = malformed
+
+                quantities["pipes"] = pipes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+
+                self.assertFalse(report.passed)
+                self.assertEqual(
+                    report.error, "Malformed reported pipe structure."
+                )
+
     def test_pipe_network_rejects_malformed_reported_node_structures(self):
         parameters, result = self.cases["pipe_network"]
         malformed_structures = (
