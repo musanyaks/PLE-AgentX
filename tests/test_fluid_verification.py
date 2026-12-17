@@ -1078,6 +1078,43 @@ class FluidVerificationTests(unittest.TestCase):
             result.quantities["pipes"][0]["flow_rate_m3_s"], 0.0
         )
 
+    def test_pump_network_rejects_malformed_reported_pipe_values(self):
+        parameters, result = self._pump_network_case()
+        invalid_values = (
+            True,
+            False,
+            "invalid",
+            None,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        )
+        quantities_to_tamper = (
+            "resistance_s2_per_m5",
+            "flow_rate_m3_s",
+            "velocity_m_s",
+            "head_loss_m",
+        )
+
+        for quantity in quantities_to_tamper:
+            for invalid_value in invalid_values:
+                with self.subTest(
+                    quantity=quantity,
+                    invalid_value=invalid_value,
+                ):
+                    quantities = dict(result.quantities)
+                    pipes = [dict(pipe) for pipe in quantities["pipes"]]
+                    pipes[0][quantity] = invalid_value
+                    quantities["pipes"] = pipes
+                    tampered = replace(result, quantities=quantities)
+
+                    report = verify_fluid_result(
+                        "pipe_network", parameters, tampered
+                    )
+
+                    self.assertFalse(report.passed)
+
+
     def test_tampered_pump_velocity_and_head_loss_are_rejected(self):
         parameters, result = self._pump_network_case()
 
