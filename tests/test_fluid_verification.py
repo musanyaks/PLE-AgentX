@@ -1046,6 +1046,33 @@ class FluidVerificationTests(unittest.TestCase):
                     self.assertFalse(report.passed)
 
 
+    def test_pipe_network_rejects_invalid_reported_node_types(self):
+        parameters, result = self.cases["pipe_network"]
+        invalid_node_types = (None, "", " ", True, False, 0, [], "junction")
+
+        for invalid_node_type in invalid_node_types:
+            with self.subTest(invalid_node_type=invalid_node_type):
+                quantities = dict(result.quantities)
+                nodes = [dict(node) for node in quantities["nodes"]]
+                boundary = next(
+                    node for node in nodes if node["node_id"] == "A"
+                )
+                boundary["node_type"] = invalid_node_type
+                quantities["nodes"] = nodes
+                tampered = replace(result, quantities=quantities)
+
+                report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+
+                self.assertFalse(report.passed)
+                self.assertTrue(
+                    any(
+                        check.name == "node:A:type" and not check.passed
+                        for check in report.checks
+                    )
+                )
+
     def test_multiple_fixed_head_boundaries_are_independently_verified(self):
         parameters = {
             "nodes": [
