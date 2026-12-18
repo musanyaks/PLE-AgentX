@@ -2381,6 +2381,57 @@ class FluidVerificationTests(unittest.TestCase):
             delta=1e-9,
         )
 
+    def test_pipe_network_tampered_junction_injection_demand_is_rejected(self):
+        parameters = {
+            "nodes": [
+                {"id": "A", "fixed_head_m": 100.0},
+                {"id": "J", "demand_m3_s": -0.01},
+                {"id": "B", "fixed_head_m": 95.0},
+            ],
+            "pipes": [
+                {
+                    "id": "P1",
+                    "start_node": "A",
+                    "end_node": "J",
+                    "friction_factor": 0.02,
+                    "length_m": 50.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+                {
+                    "id": "P2",
+                    "start_node": "J",
+                    "end_node": "B",
+                    "friction_factor": 0.02,
+                    "length_m": 50.0,
+                    "diameter_m": 0.15,
+                    "loss_coefficient": 0.0,
+                },
+            ],
+            "gravity_m_s2": 9.80665,
+            "head_tolerance_m": 1e-8,
+            "flow_tolerance_m3_s": 1e-9,
+            "max_iterations": 10000,
+        }
+        result = calculate_pipe_network(**parameters)
+
+        quantities = dict(result.quantities)
+        nodes = [dict(node) for node in quantities["nodes"]]
+        junction = next(node for node in nodes if node["node_id"] == "J")
+        junction["demand_m3_s"] = -0.02
+        quantities["nodes"] = nodes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "node:J:demand" and not check.passed
+                for check in report.checks
+            )
+        )
+
     def test_pipe_network_missing_nested_records_are_rejected(self):
         parameters, result = self.cases["pipe_network"]
 
