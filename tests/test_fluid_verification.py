@@ -1381,6 +1381,19 @@ class FluidVerificationTests(unittest.TestCase):
         result = calculate_pipe_network(**parameters)
         return parameters, result
 
+    def test_solver_rejects_pump_beyond_non_negative_head_curve(self):
+        parameters, _ = self._pump_network_case()
+        parameters["nodes"] = [
+            {"id": "A", "fixed_head_m": 200.0},
+            {"id": "B", "fixed_head_m": 95.0},
+        ]
+
+        with self.assertRaisesRegex(
+            ArithmeticError,
+            "Pump P1 operates beyond its non-negative-head curve",
+        ):
+            calculate_pipe_network(**parameters)
+
     def test_zero_flow_pump_with_excess_opposing_head_is_verified(self):
         parameters, _ = self._pump_network_case()
         parameters["nodes"] = [
