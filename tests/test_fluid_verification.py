@@ -2328,6 +2328,26 @@ class FluidVerificationTests(unittest.TestCase):
                     )
                 )
 
+        quantities = dict(result.quantities)
+        nodes = [dict(node) for node in quantities["nodes"]]
+        junction = next(node for node in nodes if node["node_id"] == "J")
+        junction["continuity_residual_m3_s"] += 0.01
+        quantities["nodes"] = nodes
+        tampered = replace(result, quantities=quantities)
+
+        tampered_report = verify_fluid_result(
+            "pipe_network", parameters, tampered
+        )
+
+        self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name == "node:J:reported_residual"
+                and not check.passed
+                for check in tampered_report.checks
+            )
+        )
+
     def test_pipe_network_junction_injection_is_independently_verified(self):
         parameters = {
             "nodes": [
