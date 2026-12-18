@@ -1394,6 +1394,21 @@ class FluidVerificationTests(unittest.TestCase):
         ):
             calculate_pipe_network(**parameters)
 
+    def test_solver_rejects_pump_beyond_specified_operating_curve(self):
+        parameters, _ = self._pump_network_case()
+        parameters["nodes"] = [
+            {"id": "A", "fixed_head_m": 10095.0},
+            {"id": "B", "fixed_head_m": 95.0},
+        ]
+        parameters["pipes"][0]["pump_shutoff_head_m"] = 1.0
+        parameters["pipes"][0]["pump_curve_coefficient_s2_per_m5"] = 1.0
+
+        with self.assertRaisesRegex(
+            ArithmeticError,
+            "Pump P1 requires flow beyond its specified operating curve",
+        ):
+            calculate_pipe_network(**parameters)
+
     def test_zero_flow_pump_with_excess_opposing_head_is_verified(self):
         parameters, _ = self._pump_network_case()
         parameters["nodes"] = [
