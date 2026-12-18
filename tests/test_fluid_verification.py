@@ -765,6 +765,38 @@ class FluidVerificationTests(unittest.TestCase):
             places=9,
         )
 
+    def test_zero_flow_passive_pipe_direction_is_independently_verified(self):
+        parameters = json.loads(json.dumps(self.cases["pipe_network"][0]))
+        parameters["nodes"][1]["fixed_head_m"] = 100.0
+
+        result = calculate_pipe_network(**parameters)
+        pipe = result.quantities["pipes"][0]
+
+        self.assertEqual(pipe["flow_rate_m3_s"], 0.0)
+        self.assertEqual(pipe["velocity_m_s"], 0.0)
+        self.assertEqual(pipe["head_loss_m"], 0.0)
+        self.assertEqual(pipe["flow_direction"], "zero")
+
+        report = verify_fluid_result("pipe_network", parameters, result)
+        self.assertTrue(report.passed, report.error)
+
+        quantities = dict(result.quantities)
+        pipes = [dict(item) for item in quantities["pipes"]]
+        pipes[0]["flow_direction"] = "start_to_end"
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        tampered_report = verify_fluid_result(
+            "pipe_network", parameters, tampered
+        )
+        self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name == "pipe:P1:flow_direction" and not check.passed
+                for check in tampered_report.checks
+            )
+        )
+
     def test_pipe_network_verifier_rejects_unhashable_reported_node_id(self):
         parameters, result = self.cases["pipe_network"]
         quantities = dict(result.quantities)
