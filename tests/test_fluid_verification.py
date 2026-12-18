@@ -2110,6 +2110,19 @@ class FluidVerificationTests(unittest.TestCase):
             )
         )
 
+    def test_zero_reported_flow_for_operating_pump_is_rejected(self):
+        parameters, result = self._pump_network_case()
+        quantities = dict(result.quantities)
+        pipes = [dict(pipe) for pipe in quantities["pipes"]]
+        pipes[0]["flow_rate_m3_s"] = 0.0
+        quantities["pipes"] = pipes
+        tampered = replace(result, quantities=quantities)
+
+        report = verify_fluid_result("pipe_network", parameters, tampered)
+
+        self.assertFalse(report.passed)
+        self.assertIn("zero flow without sufficient shut-off head", report.error)
+
     def test_pump_flow_beyond_zero_head_curve_is_rejected(self):
         parameters, result = self._pump_network_case()
         quantities = dict(result.quantities)
