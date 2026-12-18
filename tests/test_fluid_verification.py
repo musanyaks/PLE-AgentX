@@ -2644,11 +2644,11 @@ class FluidVerificationTests(unittest.TestCase):
     def test_tampered_pipe_network_outputs_are_rejected(self):
         parameters, result = self.cases["pipe_network"]
 
-        for quantity in (
-            "flow_rate_m3_s",
-            "velocity_m_s",
-            "head_loss_m",
-            "resistance_s2_per_m5",
+        for quantity, expected_check in (
+            ("flow_rate_m3_s", "pipe:P1:flow_rate"),
+            ("velocity_m_s", "pipe:P1:velocity"),
+            ("head_loss_m", "pipe:P1:head_loss"),
+            ("resistance_s2_per_m5", "pipe:P1:resistance"),
         ):
             with self.subTest(quantity=quantity):
                 quantities = dict(result.quantities)
@@ -2671,6 +2671,15 @@ class FluidVerificationTests(unittest.TestCase):
                 )
 
                 self.assertFalse(report.passed)
+
+                self.assertIn(
+                    expected_check,
+                    {
+                        check.name
+                        for check in report.checks
+                        if not check.passed
+                    },
+                )
 
     def test_tampered_pipe_network_node_heads_are_rejected(self):
         parameters, result = self.cases["pipe_network"]
