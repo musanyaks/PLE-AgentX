@@ -2381,6 +2381,29 @@ class FluidVerificationTests(unittest.TestCase):
             delta=1e-9,
         )
 
+        quantities = dict(result.quantities)
+        nodes = [dict(node) for node in quantities["nodes"]]
+        junction = next(node for node in nodes if node["node_id"] == "J")
+        junction["hydraulic_head_m"] += 1.0
+        quantities["nodes"] = nodes
+        tampered = replace(result, quantities=quantities)
+
+        tampered_report = verify_fluid_result(
+            "pipe_network", parameters, tampered
+        )
+
+        self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name in (
+                    "pipe:P1:energy_balance",
+                    "pipe:P2:energy_balance",
+                )
+                and not check.passed
+                for check in tampered_report.checks
+            )
+        )
+
     def test_pipe_network_tampered_junction_injection_demand_is_rejected(self):
         parameters = {
             "nodes": [
