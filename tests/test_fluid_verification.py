@@ -2103,6 +2103,12 @@ class FluidVerificationTests(unittest.TestCase):
         report = verify_fluid_result("pipe_network", parameters, tampered)
 
         self.assertFalse(report.passed)
+        self.assertTrue(
+            any(
+                check.name == "pipe:P1:energy_balance" and not check.passed
+                for check in report.checks
+            )
+        )
 
     def test_pump_flow_beyond_zero_head_curve_is_rejected(self):
         parameters, result = self._pump_network_case()
