@@ -1409,6 +1409,20 @@ class FluidVerificationTests(unittest.TestCase):
         ):
             calculate_pipe_network(**parameters)
 
+    def test_zero_flow_pump_at_exact_shutoff_head_is_verified(self):
+        parameters, _ = self._pump_network_case()
+        parameters["nodes"] = [
+            {"id": "A", "fixed_head_m": 90.0},
+            {"id": "B", "fixed_head_m": 100.0},
+        ]
+        result = calculate_pipe_network(**parameters)
+
+        self.assertEqual(
+            result.quantities["pipes"][0]["flow_rate_m3_s"], 0.0
+        )
+        report = verify_fluid_result("pipe_network", parameters, result)
+        self.assertTrue(report.passed, report.error)
+
     def test_zero_flow_pump_with_excess_opposing_head_is_verified(self):
         parameters, _ = self._pump_network_case()
         parameters["nodes"] = [
