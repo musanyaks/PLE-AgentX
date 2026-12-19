@@ -1684,6 +1684,12 @@ class FluidVerificationTests(unittest.TestCase):
             tampered,
         )
         self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name == "pipe:P5:flow_rate" and not check.passed
+                for check in tampered_report.checks
+            )
+        )
 
     def test_two_series_pumps_are_independently_verified(self):
         parameters = {
