@@ -1771,6 +1771,31 @@ class FluidVerificationTests(unittest.TestCase):
             places=10,
         )
 
+        for pipe_id in ("P1", "P2"):
+            with self.subTest(tampered_series_pump=pipe_id):
+                quantities = dict(result.quantities)
+                tampered_pipes = [
+                    dict(item) for item in quantities["pipes"]
+                ]
+                pump = next(
+                    item for item in tampered_pipes
+                    if item["pipe_id"] == pipe_id
+                )
+                pump["flow_rate_m3_s"] += 0.01
+                quantities["pipes"] = tampered_pipes
+                tampered = replace(result, quantities=quantities)
+                tampered_report = verify_fluid_result(
+                    "pipe_network", parameters, tampered
+                )
+                self.assertFalse(tampered_report.passed)
+                self.assertTrue(
+                    any(
+                        check.name == f"pipe:{pipe_id}:flow_rate"
+                        and not check.passed
+                        for check in tampered_report.checks
+                    )
+                )
+
     def test_unequal_parallel_pumps_are_independently_verified(self):
         parameters = {
             "nodes": [
