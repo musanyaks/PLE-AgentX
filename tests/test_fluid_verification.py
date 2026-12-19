@@ -2137,6 +2137,12 @@ class FluidVerificationTests(unittest.TestCase):
         )
 
         self.assertFalse(tampered_report.passed)
+        self.assertTrue(
+            any(
+                check.name == "pipe:P3:flow_rate" and not check.passed
+                for check in tampered_report.checks
+            )
+        )
 
     def test_tampered_pump_flow_is_rejected(self):
         parameters, result = self._pump_network_case()
