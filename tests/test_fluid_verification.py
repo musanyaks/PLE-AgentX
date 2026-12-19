@@ -1690,6 +1690,28 @@ class FluidVerificationTests(unittest.TestCase):
                 for check in tampered_report.checks
             )
         )
+        for pipe_id in ("P1", "P3"):
+            with self.subTest(tampered_pump=pipe_id):
+                branch_quantities = dict(result.quantities)
+                branch_pipes = [dict(item) for item in branch_quantities["pipes"]]
+                branch = next(
+                    item for item in branch_pipes
+                    if item["pipe_id"] == pipe_id
+                )
+                branch["flow_rate_m3_s"] += 0.01
+                branch_quantities["pipes"] = branch_pipes
+                branch_result = replace(result, quantities=branch_quantities)
+                branch_report = verify_fluid_result(
+                    "pipe_network", parameters, branch_result
+                )
+                self.assertFalse(branch_report.passed)
+                self.assertTrue(
+                    any(
+                        check.name == f"pipe:{pipe_id}:flow_rate"
+                        and not check.passed
+                        for check in branch_report.checks
+                    )
+                )
 
     def test_two_series_pumps_are_independently_verified(self):
         parameters = {
